@@ -426,3 +426,83 @@ async def test_multiple_homes_use_independent_services(hass) -> None:
             module_id: modules[module_id]
         }
     coordinator.api.get_first_home_id.assert_not_called()
+
+
+def test_history_isolated_by_meter_and_home(hass) -> None:
+    coordinator = _coordinator(hass)
+    modules = {
+        "a": LegrandModule(id="a", name="A", type="NLE", home_id="home-a"),
+        "b": LegrandModule(id="b", name="B", type="NLE", home_id="home-b"),
+        "a#5": LegrandModule(
+            id="a#5", name="Total", type="NLE", bridge="a", home_id="home-a"
+        ),
+        "b#5": LegrandModule(
+            id="b#5", name="Total", type="NLE", bridge="b", home_id="home-b"
+        ),
+    }
+    coordinator.data = LegrandEnergyData(
+        modules=modules,
+        homes={
+            "home-a": LegrandEnergyData(modules={}),
+            "home-b": LegrandEnergyData(modules={}),
+        },
+    )
+    start = datetime(2026, 11, 5, tzinfo=UTC)
+    end = start + timedelta(days=1)
+    assert coordinator.cached_energy_history(start=start, end=end) == []
+    assert (
+        coordinator.cached_energy_history(start=start, end=end, module_id="unknown")
+        == []
+    )
+    assert coordinator.cached_energy_history(start=start, end=end, module_id="b") == []
+    _, service_a = coordinator._services_for_home("home-a")
+    _, service_b = coordinator._services_for_home("home-b")
+    service_a.cached_energy_history = MagicMock(return_value=[{"energy_kwh": 1.0}])
+    service_b.cached_energy_history = MagicMock(return_value=[{"energy_kwh": 9.0}])
+    assert coordinator.cached_energy_history(
+        start=start, end=end, module_id="b"
+    ) == [{"energy_kwh": 9.0}]
+    service_b.cached_energy_history.assert_called_once_with(
+        "b#5", start=start, end=end
+    )
+    service_a.cached_energy_history.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_home_discovery_without_private_api(hass) -> None:
+    coordinator = _coordinator(hass, private=False)
+    module = LegrandModule(id="a", name="A", type="NLE", home_id="home-a")
+    coordinator._module_service.async_get = AsyncMock(return_value={"a": module})
+
+    data = await coordinator._async_update_data()
+
+    assert data.homes["home-a"].modules == {"a": module}
+    assert data.measurements is None
+    assert not coordinator._home_services
+
+
+def test_multiple_meters_in_same_home_have_distinct_totals() -> None:
+    modules = {
+        "a": LegrandModule(id="a", name="A", type="NLE", home_id="home"),
+        "b": LegrandModule(id="b", name="B", type="NLE", home_id="home"),
+        "a#5": LegrandModule(
+            id="a#5", name="Total", type="NLE", bridge="a", home_id="home"
+        ),
+        "b#5": LegrandModule(
+            id="b#5", name="Total", type="NLE", bridge="b", home_id="home"
+        ),
+    }
+    value_a = LegrandMeasurements(energy_today=1.0)
+    value_b = LegrandMeasurements(energy_today=9.0)
+    home = LegrandEnergyData(
+        modules=modules,
+        measurements=value_a,
+        measurements_by_module={"a#5": value_a, "b#5": value_b},
+    )
+    data = LegrandEnergyData(modules=modules, homes={"home": home})
+    assert data.for_module(modules["a"]) is home
+    assert data.for_module(modules["b"]).measurements is value_b
+    assert data.for_module(modules["b#5"]).measurements is value_b
+    assert data.for_module(None) is data
+    unknown = LegrandModule(id="c", name="C", type="NLE", home_id="unknown")
+    assert data.for_module(unknown).measurements is None
