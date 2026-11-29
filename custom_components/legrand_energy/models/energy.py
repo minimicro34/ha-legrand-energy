@@ -22,6 +22,7 @@ class LegrandModule:
     bridge: str | None = None
     room: str | None = None
     setup_date: int | None = None
+    home_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
