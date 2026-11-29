@@ -19,7 +19,7 @@ on:
         default: true
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: signed-release
@@ -30,7 +30,7 @@ jobs:
     name: Quality checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
@@ -46,17 +46,37 @@ jobs:
         run: |
           set -euo pipefail
           make check 2>&1 | tee "$RUNNER_TEMP/quality.log"
+          python -m coverage json -o coverage.json
           cp "$RUNNER_TEMP/quality.log" quality.log
       - name: Preserve test and coverage results
         uses: actions/upload-artifact@v6
         with:
           name: signed-release-quality
-          path: quality.log
+          path: |
+            quality.log
+            coverage.json
           retention-days: 3
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    name: HACS Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hacs/action@main
+        with:
+          category: integration
 
   release:
     name: Sign tag and publish
-    needs: quality
+    needs: [quality, hassfest, hacs]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     env:
@@ -66,7 +86,7 @@ jobs:
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
     steps:
       - name: Check out the exact tested commit
-        uses: actions/checkout@v5
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: true
@@ -84,13 +104,29 @@ jobs:
             echo "::error::Invalid tag format: $RELEASE_TAG"
             exit 1
           fi
+          if [[ "$RELEASE_TAG" == *-* && "${{ inputs.prerelease }}" != "true" ]] || [[ "$RELEASE_TAG" != *-* && "${{ inputs.prerelease }}" == "true" ]]; then
+            echo "::error::Tag and prerelease flag do not match"
+            exit 1
+          fi
+          manifest_version="$(python -c 'import json; print(json.load(open("custom_components/legrand_energy/manifest.json", encoding="utf-8"))["version"])')"
+          if [[ "$RELEASE_TAG" != "v$manifest_version" ]]; then
+            echo "::error::Tag $RELEASE_TAG does not match manifest version $manifest_version"
+            exit 1
+          fi
           if [[ -z "$GPG_PRIVATE_KEY" || -z "$GPG_PASSPHRASE" ]]; then
             echo "::error::Missing GPG_PRIVATE_KEY or GPG_PASSPHRASE secret"
             exit 1
           fi
-          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null; then
-            echo "::error::Tag already exists: $RELEASE_TAG"
-            exit 1
+          if [[ "${{ inputs.dry_run }}" != "true" ]]; then
+            status=0
+            git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null || status=$?
+            if [[ "$status" == "0" ]]; then
+              echo "::error::Tag already exists: $RELEASE_TAG"
+              exit 1
+            elif [[ "$status" != "2" ]]; then
+              echo "::error::Unable to verify remote tag availability"
+              exit 1
+            fi
           fi
 
       - name: Import signing key and configure Git
@@ -124,8 +160,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git tag -s "$RELEASE_TAG" -m "$RELEASE_TAG"
-          git tag -v "$RELEASE_TAG"
+          tag="$RELEASE_TAG"
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            tag="dry-run/$RELEASE_TAG"
+          fi
+          git tag -s "$tag" -m "$RELEASE_TAG"
+          git tag -v "$tag"
           echo "Signed tag verified locally: $RELEASE_TAG"
 
       - name: Prepare release notes from changelog and test results
@@ -133,6 +173,7 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
+          import json
           import os
           import re
           from pathlib import Path
@@ -155,21 +196,41 @@ jobs:
                   raise SystemExit(f"No changelog entry for {stable}")
               notes = section.group(1).strip() + "\n"
 
-          # Validation metrics must come from this workflow, not CHANGELOG.md.
-          # Remove any existing Validation section before appending live results.
-          notes = re.sub(
-              r"(?ms)^### Validation\s*\n.*?(?=^###? [^\n]+\n|\Z)",
-              "",
-              notes,
-          ).rstrip() + "\n"
+          # Preserve manual validation while regenerating CI metrics.
+          manual_checks = []
+          manual = re.search(r"(?ms)^### Validation[ \t]*\n(.*?)(?=^### |\Z)", notes)
+          if manual:
+              for line in manual.group(1).splitlines():
+                  if line.strip().startswith("- ") and not re.search(
+                      r"(?i)(\b\d+\s+(?:python|javascript|js)?\s*tests? passed\b|"
+                      r"\bcoverage\b|\bmake check\b|\bquality checks\b|"
+                      r"\bautomated tests\b|\bfrontend tests\b|"
+                      r"\bintegration validation\b|HACS and Hassfest|Ruff and Mypy)",
+                      line,
+                  ):
+                      manual_checks.append(line)
+          notes = re.sub(r"(?ms)^### Validation[ \t]*\n.*?(?=^### |\Z)", "", notes)
+          notes = re.sub(r"(?m)^\[[^\n]+\]: https://[^\n]+\n?", "", notes)
+          notes = re.sub(r"(?m)^\*\*Full Changelog:?\*\*:?.*$", "", notes).strip()
 
           log = Path("quality.log").read_text(encoding="utf-8")
           pytest = re.findall(r"(?m)(\d+) passed\b", log)
-          coverage = re.findall(r"Total coverage:\s*(\d+(?:\.\d+)?)%", log)
+          coverage = json.loads(Path("coverage.json").read_text(encoding="utf-8"))["totals"]["percent_covered"]
           js = re.findall(r"(?m)^\s*(?:#|ℹ)\s*pass\s+(\d+)\s*$", log)
-          if not pytest or not coverage or not js:
-              raise SystemExit(f"Unable to extract validated metrics: Python={pytest}, coverage={coverage}, JS={js}. Inspect quality.log artifact.")
-          notes += f"\n### Validation\n\n- Python: {pytest[-1]} tests passed; coverage {coverage[-1]}%.\n- JavaScript: {js[-1]} tests passed.\n- `make check` passed.\n"
+          js_tests = re.findall(r"(?m)^\s*(?:#|ℹ)\s*tests\s+(\d+)\s*$", log)
+          js_fail = re.findall(r"(?m)^\s*(?:#|ℹ)\s*fail\s+(\d+)\s*$", log)
+          if not pytest or not isinstance(coverage, (int, float)) or not js or not js_tests or not js_fail:
+              raise SystemExit("Missing validated Python, coverage or JavaScript metrics")
+          if int(pytest[-1]) == 0 or not 80 <= coverage <= 100 or int(js[-1]) == 0 or js[-1] != js_tests[-1] or js_fail[-1] != "0":
+              raise SystemExit("Invalid or unsuccessful validation metrics")
+          validation = [
+              f"- **Automated tests:** {pytest[-1]} Python tests passed with {coverage:.2f}% coverage.",
+              f"- **Frontend tests:** {js[-1]} JavaScript tests passed for the Legrand Energy Card.",
+              "- **Quality checks:** `make check` passed.",
+              "- **Integration validation:** HACS and Hassfest passed.",
+              *manual_checks,
+          ]
+          notes += "\n\n### Validation\n\n" + "\n".join(validation) + "\n"
           if match:
               previous = (
                   f"v{match.group(1)}-beta{int(match.group(2)) - 1}"
@@ -184,8 +245,10 @@ jobs:
               if index + 1 >= len(stable_versions):
                   raise SystemExit(f"No previous stable release for {stable}")
               previous = f"v{stable_versions[index + 1]}"
-          notes += f"\n---\n\n**Full Changelog**: https://github.com/minimicro34/ha-legrand-energy/compare/{previous}...{version}\n"
+          notes += f"\n---\n\n**Full Changelog:** [{previous}...{version}](https://github.com/minimicro34/ha-legrand-energy/compare/{previous}...{version})\n"
           Path("release-notes.md").write_text(notes, encoding="utf-8")
+          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+              summary.write(notes)
           PY
 
       - name: Preserve generated release notes
