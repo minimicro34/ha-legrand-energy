@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
+
+from homeassistant.util import dt as dt_util
 
 from ..tariff_engine import TariffState
 from .contract import Contract
@@ -83,7 +85,34 @@ class LegrandEnergyData:
     def for_module(self, module: LegrandModule | None) -> LegrandEnergyData:
         """Return the data scoped to a module's home."""
         if module is not None and module.home_id is not None and self.homes:
-            return self.homes.get(module.home_id, LegrandEnergyData(modules={}))
+            home = self.homes.get(module.home_id)
+            if home is None:
+                return LegrandEnergyData(modules={})
+            parent = module.bridge or module.id
+            circuits = {
+                key: value
+                for key, value in home.modules.items()
+                if value.bridge == parent
+            }
+            from ..helpers.measurement_processor import MeasurementProcessor
+
+            total = MeasurementProcessor.find_total_module(circuits)
+            measurements = (
+                home.measurements_by_module.get(total.id) if total else None
+            )
+            if measurements is home.measurements:
+                return home
+            return replace(
+                home,
+                measurements=measurements,
+                projections=(
+                    MeasurementProcessor.build_projections(
+                        measurements=measurements, now=dt_util.now()
+                    )
+                    if measurements is not None
+                    else None
+                ),
+            )
         return self
 
     def module_measurements(
