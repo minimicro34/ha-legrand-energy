@@ -21,7 +21,6 @@ Planned for v1.3.7 (consolidates changes from v1.3.7-beta1 through v1.3.7-beta3 
 
 - Scope Home + Control status, tariff and native price diagnostic probes to the appropriate homes.
 - Update the bundled Lovelace card to **1.0.8**, remembering the selected Day, Week, Month or Year period across card recreation and app reopening, independently for each configured energy entity and title.
-
 - Display all seven days of the calendar week, with weekday/date labels and empty slots for missing or future measurements.
 
 ### Fixed
