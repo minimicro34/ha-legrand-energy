@@ -15,12 +15,20 @@ def parse_contract(data: dict[str, Any]) -> Contract | None:
         return None
 
     candidates = [
-        raw for raw in contracts
+        raw
+        for raw in contracts
         if isinstance(raw, dict)
         and raw.get("type") == "electricity"
-        and all(raw.get(key) is not None for key in (
-            "id", "tariff", "tariff_option", "power_threshold", "contract_power_unit"
-        ))
+        and all(
+            raw.get(key) is not None
+            for key in (
+                "id",
+                "tariff",
+                "tariff_option",
+                "power_threshold",
+                "contract_power_unit",
+            )
+        )
     ]
     selected = [raw for raw in candidates if raw.get("selected") is True]
     candidates = selected or candidates
