@@ -1,5 +1,5 @@
 /* Legrand Energy Lovelace card — bundled with the integration. */
-const LEGRAND_ENERGY_CARD_VERSION = "1.0.6";
+const LEGRAND_ENERGY_CARD_VERSION = "1.0.7";
 class LegrandEnergyCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !config.entity.trim()) {
@@ -791,13 +791,16 @@ class LegrandEnergyCard extends HTMLElement {
   _chart() {
     const box = this._element("div", undefined, "position:relative");
     const recorded = this._history || [];
-    const now = new Date();
-    const today = this._dateRange().start;
+    const { start: today, end: now } = this._dateRange();
     const liveEnergy = Number(this._state(this._config.entity)?.state);
-    // At midnight cached data and Recorder may both lack today's first interval.
-    // Keep a stable state until the first measurement arrives.
-    const waitingForFirstValues = this._period === "day" && now.getHours() === 0 &&
-      Number.isFinite(liveEnergy) && liveEnergy === 0 &&
+    // A new calendar period may lack its first native and Recorder samples.
+    // Keep the placeholder stable across automatic history retries.
+    const periodState = this._state(this._periodEntity())?.state;
+    const periodEnergy = Number(periodState);
+    const elapsed = now.getTime() - today.getTime();
+    const waitingForFirstValues = elapsed >= 0 && elapsed < 3600000 &&
+      periodState != null && periodState !== "" &&
+      Number.isFinite(periodEnergy) && periodEnergy === 0 &&
       !recorded.some((point) => point.time >= today.getTime() && Number(point.value) > 0);
     if (waitingForFirstValues) {
       box.appendChild(this._element("div", "En attente des premières valeurs…",
