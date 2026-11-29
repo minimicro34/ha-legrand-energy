@@ -392,3 +392,37 @@ async def test_private_auth_warning_reports_update_interval(hass, caplog) -> Non
     assert "checklogin: no access token" in caplog.text
     assert "next scheduled update in ~45s" in caplog.text
     assert "Unable to refresh private Netatmo authentication" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_multiple_homes_use_independent_services(hass) -> None:
+    coordinator = _coordinator(hass)
+    modules = {
+        "a": LegrandModule(id="a", name="A", type="NLE", home_id="home-a"),
+        "b": LegrandModule(id="b", name="B", type="NLE", home_id="home-b"),
+    }
+    coordinator._module_service.async_get = AsyncMock(return_value=modules)
+    for home_id, module_id, energy in (
+        ("home-a", "a", 1.0),
+        ("home-b", "b", 9.0),
+    ):
+        contract_service, measurement_service = coordinator._services_for_home(home_id)
+        contract_service.async_get = AsyncMock(return_value=None)
+        value = LegrandMeasurements(energy_today=energy)
+        measurement_service.async_get_all = AsyncMock(
+            return_value=(value, {module_id: value}, {}, {}, None)
+        )
+
+    data = await coordinator._async_update_data()
+
+    assert set(data.homes) == {"home-a", "home-b"}
+    assert data.measurements is None
+    assert data.measurements_by_module["a"].energy_today == 1.0
+    assert data.measurements_by_module["b"].energy_today == 9.0
+    for home_id, module_id in (("home-a", "a"), ("home-b", "b")):
+        contract_service, measurement_service = coordinator._services_for_home(home_id)
+        contract_service.async_get.assert_awaited_once_with(home_id)
+        assert measurement_service.async_get_all.call_args.kwargs["modules"] == {
+            module_id: modules[module_id]
+        }
+    coordinator.api.get_first_home_id.assert_not_called()
