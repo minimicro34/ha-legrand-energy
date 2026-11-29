@@ -95,11 +95,22 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             _LOGGER.warning("Private Home + Control API is unavailable")
             return
 
-        home_id = self.api.get_first_home_id()
-        if home_id is None:
+        home_ids = list(self.data.homes) if self.data else []
+        if not home_ids:
+            legacy_home_id = self.api.get_first_home_id()
+            if legacy_home_id is not None:
+                home_ids.append(legacy_home_id)
+        if not home_ids:
             _LOGGER.warning("Unable to probe Home + Control status: no home found")
             return
 
+        for index, home_id in enumerate(sorted(home_ids), start=1):
+            _LOGGER.info("Legrand homestatus diagnostic: home=%d", index)
+            await self._async_debug_home_status(home_id)
+
+    async def _async_debug_home_status(self, home_id: str) -> None:
+        """Probe one home without exposing its identifier."""
+        assert self.private_api is not None
         payload = await self.private_api.homestatus(home_id)
         interesting = ("power", "current", "energy", "consumption", "measure", "load")
         matches: list[str] = []
@@ -133,8 +144,17 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
 
     async def async_debug_tariff_fields(self) -> None:
         """Log current and midnight-adjacent tariff state at INFO level."""
+        if self.data and self.data.homes:
+            for index, home in enumerate(self.data.homes.values(), start=1):
+                _LOGGER.info("Legrand tariff diagnostic: home=%d", index)
+                self._debug_contract(home.contract)
+        else:
+            self._debug_contract(self.data.contract if self.data else None)
+
+    @staticmethod
+    def _debug_contract(contract: Contract | None) -> None:
+        """Inspect the tariff of one home."""
         now = dt_util.now()
-        contract = self.data.contract if self.data is not None else None
         if contract is None:
             _LOGGER.info(
                 "Legrand tariff fields diagnostic: time=%s contract=unavailable",
@@ -190,8 +210,23 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             )
             return
 
-        home_id = self.api.get_first_home_id()
-        module = MeasurementProcessor.find_total_module(self.data.modules)
+        if self.data.homes:
+            for index, (home_id, home_data) in enumerate(
+                sorted(self.data.homes.items()), start=1
+            ):
+                _LOGGER.info("Legrand native price diagnostic: home=%d", index)
+                await self._async_debug_home_prices(home_id, home_data.modules)
+            return
+        await self._async_debug_home_prices(
+            self.api.get_first_home_id(), self.data.modules
+        )
+
+    async def _async_debug_home_prices(
+        self, home_id: str | None, home_modules: dict[str, LegrandModule]
+    ) -> None:
+        """Inspect native price fields in the matching home."""
+        assert self.private_api is not None
+        module = MeasurementProcessor.find_total_module(home_modules)
         if home_id is None or module is None:
             _LOGGER.info(
                 "Legrand native price diagnostic: home/total module unavailable"
