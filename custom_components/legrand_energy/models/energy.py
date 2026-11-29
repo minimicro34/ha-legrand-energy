@@ -78,6 +78,14 @@ class LegrandEnergyData:
     )
     projections: LegrandProjections | None = None
 
+    homes: dict[str, LegrandEnergyData] = field(default_factory=dict)
+
+    def for_module(self, module: LegrandModule | None) -> LegrandEnergyData:
+        """Return the data scoped to a module's home."""
+        if module is not None and module.home_id is not None and self.homes:
+            return self.homes.get(module.home_id, LegrandEnergyData(modules={}))
+        return self
+
     def module_measurements(
         self,
         module: LegrandModule,
