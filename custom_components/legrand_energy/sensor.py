@@ -26,7 +26,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .coordinator import LegrandEnergyCoordinator
-from .entity import LegrandEntity, get_main_module_id
+from .entity import LegrandEntity, get_main_module_ids
 from .models import (
     FluidMeasurements,
     FluidType,
@@ -893,10 +893,9 @@ async def async_setup_entry(
     """Set up Legrand Energy sensors."""
     coordinator: LegrandEnergyCoordinator = entry.runtime_data
 
-    main_module_id = get_main_module_id(coordinator)
     entities: list[LegrandSensor] = []
 
-    if main_module_id is not None:
+    for main_module_id in get_main_module_ids(coordinator):
         entities.extend(
             LegrandSensor(
                 coordinator=coordinator,
@@ -944,7 +943,7 @@ class LegrandSensor(LegrandEntity, SensorEntity):
     def native_value(self) -> SensorValue:
         """Return the native sensor value."""
         return self.entity_description.value_fn(
-            self.coordinator.data,
+            self.home_data,
             self.module,
         )
 
@@ -952,7 +951,7 @@ class LegrandSensor(LegrandEntity, SensorEntity):
     def available(self) -> bool:
         """Return whether the sensor is available."""
         return super().available and self.entity_description.available_fn(
-            self.coordinator.data,
+            self.home_data,
             self.module,
         )
 
@@ -962,7 +961,7 @@ class LegrandSensor(LegrandEntity, SensorEntity):
         attributes_fn = self.entity_description.attributes_fn
         if attributes_fn is None:
             return None
-        return attributes_fn(self.coordinator.data, self.module)
+        return attributes_fn(self.home_data, self.module)
 
     @property
     def last_reset(self) -> datetime | None:
@@ -973,6 +972,6 @@ class LegrandSensor(LegrandEntity, SensorEntity):
             return None
 
         return last_reset_fn(
-            self.coordinator.data,
+            self.home_data,
             self.module,
         )
