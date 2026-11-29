@@ -6,6 +6,26 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.7-beta1] - 2026-11-29
+
+### Added
+
+- Discover EcoMeters across multiple homes, retaining their home IDs.
+- Isolate electricity contract and measurement services and retry caches by home.
+- Create main sensors and devices for each EcoMeter without changing existing entity unique IDs.
+- Add an EcoMeter selector and meter-specific cached history to Lovelace card 1.0.5.
+
+### Fixed
+
+- Handle incomplete or ambiguous electricity schedules without blocking setup (issue #20).
+- Avoid reporting unknown electricity costs as zero.
+
+### Tests
+
+- Add regression coverage for incomplete contracts, independent home routing and card switching.
+
+---
+
 ## [1.3.6] - 2026-11-29
 
 ### Improved
