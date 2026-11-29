@@ -846,3 +846,37 @@ test("switches EcoMeters without retaining explicit sensors from another home", 
   assert.equal(card._config.cost_entity, "sensor.a_cost");
   assert.equal(card._circuits()[0].entity, "sensor.a_circuit");
 });
+
+
+test("ignores an obsolete history response after A to B to A switching", async () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.a" });
+  card._dateRange = () => ({
+    start: new Date("2026-11-04T00:00:00Z"),
+    end: new Date("2026-11-04T03:00:00Z"),
+  });
+  card._registry = Object.fromEntries(["a", "b"].map((id) => [
+    "sensor." + id, { entity_id: "sensor." + id, platform: "legrand_energy",
+      config_entry_id: "entry", unique_id: id + "_energy_today" },
+  ]));
+  const pending = [];
+  card._hass = {
+    states: { "sensor.a": { state: "1" }, "sensor.b": { state: "9" } },
+    callWS: (payload) => new Promise((resolve) => pending.push({ payload, resolve })),
+  };
+  const initial = card._loadHistory();
+  card._selectMeter("sensor.b");
+  card._selectMeter("sensor.a");
+  assert.deepEqual(pending.map((item) => item.payload.module_id), ["a", "b", "a"]);
+  const response = (value) => ({ points: [{
+    timestamp: "2026-11-04T00:00:00Z", energy_kwh: value,
+    interval_seconds: 1500, tariff: "HP",
+  }] });
+  pending[2].resolve(response(3));
+  await Promise.resolve();
+  pending[1].resolve(response(9));
+  pending[0].resolve(response(1));
+  await initial;
+  assert.equal(card._historySource, "netatmo");
+  assert.equal(card._history.reduce((sum, point) => sum + point.value, 0), 3);
+});
