@@ -6,6 +6,18 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.7-beta3] - 2026-11-30
+
+### Fixed
+
+- Lovelace card 1.0.7 keeps a stable first-values placeholder during history retries in the first hour of a new calendar period.
+
+### Tests
+
+- Cover weekly rollover, empty Recorder fallback and native history recovery.
+
+---
+
 ## [1.3.7-beta2] - 2026-11-29
 
 ### Fixed
@@ -29,7 +41,7 @@ The format is based on Keep a Changelog.
 
 ### Fixed
 
-- Handle incomplete or ambiguous electricity schedules without blocking setup (issue #20).
+- Handle incomplete or ambiguous electricity schedules without blocking setup ([#20](https://github.com/minimicro34/ha-legrand-energy/issues/20)).
 - Avoid reporting unknown electricity costs as zero.
 
 ### Tests
