@@ -6,6 +6,18 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- Lovelace card 1.0.8 remembers the selected chart period across card recreation and Companion app reopening, independently for each configured energy entity and title.
+
+### Tests
+
+- Cover period restoration and blocked browser storage.
+
+---
+
 ## [1.3.7-beta3] - 2026-11-30
 
 ### Fixed
