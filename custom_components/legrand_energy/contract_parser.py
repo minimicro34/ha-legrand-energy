@@ -8,13 +8,32 @@ from .models.contract import Contract, TariffPeriod, TariffZone
 
 
 def parse_contract(data: dict[str, Any]) -> Contract | None:
-    """Parse the first electricity contract."""
+    """Parse an unambiguous electricity contract, ignoring incomplete schedules."""
     contracts = data.get("body", {}).get("contracts", [])
 
     if not contracts:
         return None
 
-    raw = contracts[0]
+    candidates = [
+        raw for raw in contracts
+        if isinstance(raw, dict)
+        and raw.get("type") == "electricity"
+        and all(raw.get(key) is not None for key in (
+            "id", "tariff", "tariff_option", "power_threshold", "contract_power_unit"
+        ))
+    ]
+    selected = [raw for raw in candidates if raw.get("selected") is True]
+    candidates = selected or candidates
+    if len(candidates) != 1:
+        return None
+    try:
+        return _parse(candidates[0])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _parse(raw: dict[str, Any]) -> Contract:
+    """Parse one complete contract."""
 
     peak_price = None
     off_peak_price = None
