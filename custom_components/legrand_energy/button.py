@@ -9,7 +9,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
 from .coordinator import LegrandEnergyCoordinator
-from .entity import LegrandEntity, get_main_module_id
+from .entity import LegrandEntity, get_main_module_ids
 
 
 async def async_setup_entry(
@@ -20,9 +20,7 @@ async def async_setup_entry(
     """Set up Legrand Energy buttons."""
     coordinator: LegrandEnergyCoordinator = entry.runtime_data
 
-    main_module_id = get_main_module_id(coordinator)
-
-    if main_module_id is not None:
+    for main_module_id in get_main_module_ids(coordinator):
         async_add_entities(
             [
                 LegrandRefreshButton(

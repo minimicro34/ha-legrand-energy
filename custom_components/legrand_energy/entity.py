@@ -11,7 +11,18 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import LegrandEnergyCoordinator
-from .models import LegrandModule
+from .models import LegrandEnergyData, LegrandModule
+
+
+def get_main_module_ids(coordinator: LegrandEnergyCoordinator) -> list[str]:
+    """Return every physical EcoMeter ID."""
+    modules = coordinator.data.modules
+    referenced = {module.bridge for module in modules.values() if module.bridge}
+    return [
+        module_id
+        for module_id, module in modules.items()
+        if module.type == "NLE" and ("#" not in module_id or module_id in referenced)
+    ]
 
 
 def get_main_module_id(
@@ -55,7 +66,7 @@ class LegrandEntity(CoordinatorEntity[LegrandEnergyCoordinator]):
         self._module_id = module_id
 
         module = coordinator.data.modules[module_id]
-        is_main_module = module_id == get_main_module_id(coordinator)
+        is_main_module = module_id in get_main_module_ids(coordinator)
 
         device_info = DeviceInfo(
             identifiers={(DOMAIN, module_id)},
@@ -79,6 +90,11 @@ class LegrandEntity(CoordinatorEntity[LegrandEnergyCoordinator]):
                     )
 
         self._attr_device_info = device_info
+
+    @property
+    def home_data(self) -> LegrandEnergyData:
+        """Return data for this entity's home."""
+        return self.coordinator.data.for_module(self.module)
 
     @property
     def module(self) -> LegrandModule | None:

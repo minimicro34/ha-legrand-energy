@@ -26,7 +26,7 @@ from .authentication_store import (
 )
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import LegrandEnergyCoordinator
-from .entity import get_main_module_id
+from .entity import get_main_module_ids
 from .models.auth import PrivateSession
 from .oauth2 import async_get_session
 from .private_api import LegrandPrivateApi
@@ -190,8 +190,7 @@ async def async_setup_entry(
 
     # Register the physical EcoMeter before platforms create circuit entities.
     # This also works on a fresh install with an empty device registry.
-    main_module_id = get_main_module_id(coordinator)
-    if main_module_id is not None:
+    for main_module_id in get_main_module_ids(coordinator):
         main_module = coordinator.data.modules[main_module_id]
         dr.async_get(hass).async_get_or_create(
             config_entry_id=entry.entry_id,

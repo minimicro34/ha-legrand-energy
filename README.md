@@ -71,6 +71,12 @@ It automatically discovers your electrical, water and gas circuits and provides 
 - 🔥 Gas consumption monitoring
 - 💶 Water and gas cost monitoring (when supported by Home + Control)
 
+### Multiple homes and EcoMeters
+
+Starting with v1.3.7, homes containing EcoMeters are discovered independently. Electricity contracts, measurements and retry caches are scoped to each home. Homes without an EcoMeter are ignored. If no usable electricity contract is available, energy measurements remain available while contract-based costs and tariff breakdowns are unavailable.
+
+The bundled card v1.0.5 offers a meter selector when multiple EcoMeters are present in the same integration entry. Existing YAML configurations remain supported; selecting another meter uses automatically discovered sensors instead of explicit sensors belonging to the original meter. Separate cards can still be configured for each EcoMeter.
+
 ### Tariffs & contract
 
 - 📋 Electricity contract information

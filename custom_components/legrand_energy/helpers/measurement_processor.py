@@ -229,7 +229,11 @@ class MeasurementProcessor:
             energy_end_of_day=(today_projection.projected_energy / 1000),
             energy_end_of_month=(projected_energy_month),
             energy_end_of_year=projected_energy_year,
-            cost_end_of_day=(today_projection.projected_cost),
+            cost_end_of_day=(
+                today_projection.projected_cost
+                if measurements.cost_today is not None
+                else None
+            ),
             cost_end_of_month=(projected_cost_month),
             cost_end_of_year=projected_cost_year,
         )

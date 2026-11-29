@@ -89,3 +89,31 @@ async def test_initial_contract_failure_without_cache() -> None:
     assert await service.async_get("home") is None
     assert await service.async_get("home") is None
     api.getcontracts.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_home_contract_backoffs_are_independent() -> None:
+    api = MagicMock()
+    api.getcontracts = AsyncMock(
+        side_effect=[LegrandPrivateApiError("HTTP 503"), {}, {}]
+    )
+    service_a = ContractService(api)
+    service_b = ContractService(api)
+    now = datetime(2026, 11, 29, 8, tzinfo=UTC)
+    with patch(
+        "custom_components.legrand_energy.contract_service.dt_util.now"
+    ) as clock:
+        clock.return_value = now
+        assert await service_a.async_get("home-a") is None
+        assert await service_b.async_get("home-b") is None
+        assert await service_a.async_get("home-a") is None
+        assert api.getcontracts.await_count == 2
+        clock.return_value = now + timedelta(minutes=5)
+        assert await service_a.async_get("home-a") is None
+        assert await service_b.async_get("home-b") is None
+        assert api.getcontracts.await_count == 3
+        assert [call.args[0] for call in api.getcontracts.await_args_list] == [
+            "home-a",
+            "home-b",
+            "home-a",
+        ]

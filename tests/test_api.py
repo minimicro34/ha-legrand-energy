@@ -329,3 +329,56 @@ async def test_get_exposes_http_status_for_server_errors() -> None:
         await api._get("homesdata")
     assert exc.value.status == 503
     assert exc.value.code == 27
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("second_meter", [False, True])
+async def test_three_home_topology(second_meter: bool) -> None:
+    api, _ = _api()
+    third_modules = [{"id": "c", "type": "NLE"}] if second_meter else []
+    homes = [
+        {"id": "home-a", "modules": [{"id": "other", "type": "OTHER"}]},
+        {
+            "id": "home-b",
+            "modules": [
+                {"id": "b", "type": "NLE"},
+                {"id": "b#5", "type": "NLE", "bridge": "b"},
+            ],
+        },
+        {"id": "home-c", "modules": third_modules},
+    ]
+    api.homesdata = AsyncMock(return_value={"body": {"homes": homes}})
+    expected = {"b": "home-b", "b#5": "home-b"}
+    if second_meter:
+        expected["c"] = "home-c"
+    for order in (homes, list(reversed(homes))):
+        api.homesdata.return_value = {"body": {"homes": order}}
+        modules = await api.discover_modules()
+        assert {key: value.home_id for key, value in modules.items()} == expected
+
+
+@pytest.mark.asyncio
+async def test_discovery_ignores_malformed_topology_entries() -> None:
+    api, _ = _api()
+    api.homesdata = AsyncMock(
+        return_value={
+            "body": {
+                "homes": [
+                    None,
+                    {"id": "invalid", "modules": None},
+                    {
+                        "id": "valid",
+                        "rooms": [None],
+                        "modules": [
+                            {"type": "NLE"},
+                            {"id": "meter", "type": "NLE", "name": None},
+                        ],
+                    },
+                ]
+            }
+        }
+    )
+    modules = await api.discover_modules()
+    assert set(modules) == {"meter"}
+    assert modules["meter"].name == "meter"
+    assert modules["meter"].home_id == "valid"

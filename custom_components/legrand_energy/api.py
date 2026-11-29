@@ -337,6 +337,7 @@ class LegrandEnergyApi(BaseApiClient):
             if not isinstance(home, dict):
                 continue
 
+            home_id = home.get("id")
             rooms_data = home.get("rooms", [])
             rooms: dict[str, str | None] = {}
 
@@ -392,6 +393,7 @@ class LegrandEnergyApi(BaseApiClient):
                     bridge=bridge if isinstance(bridge, str) else None,
                     room=room_name,
                     setup_date=(setup_date if isinstance(setup_date, int) else None),
+                    home_id=home_id if isinstance(home_id, str) else None,
                 )
 
         return modules

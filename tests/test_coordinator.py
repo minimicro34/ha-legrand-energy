@@ -392,3 +392,151 @@ async def test_private_auth_warning_reports_update_interval(hass, caplog) -> Non
     assert "checklogin: no access token" in caplog.text
     assert "next scheduled update in ~45s" in caplog.text
     assert "Unable to refresh private Netatmo authentication" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_multiple_homes_use_independent_services(hass) -> None:
+    coordinator = _coordinator(hass)
+    modules = {
+        "a": LegrandModule(id="a", name="A", type="NLE", home_id="home-a"),
+        "b": LegrandModule(id="b", name="B", type="NLE", home_id="home-b"),
+    }
+    coordinator._module_service.async_get = AsyncMock(return_value=modules)
+    for home_id, module_id, energy in (
+        ("home-a", "a", 1.0),
+        ("home-b", "b", 9.0),
+    ):
+        contract_service, measurement_service = coordinator._services_for_home(home_id)
+        contract_service.async_get = AsyncMock(return_value=None)
+        value = LegrandMeasurements(energy_today=energy)
+        measurement_service.async_get_all = AsyncMock(
+            return_value=(value, {module_id: value}, {}, {}, None)
+        )
+
+    data = await coordinator._async_update_data()
+
+    assert set(data.homes) == {"home-a", "home-b"}
+    assert data.measurements is None
+    assert data.measurements_by_module["a"].energy_today == 1.0
+    assert data.measurements_by_module["b"].energy_today == 9.0
+    for home_id, module_id in (("home-a", "a"), ("home-b", "b")):
+        contract_service, measurement_service = coordinator._services_for_home(home_id)
+        contract_service.async_get.assert_awaited_once_with(home_id)
+        assert measurement_service.async_get_all.call_args.kwargs["modules"] == {
+            module_id: modules[module_id]
+        }
+    coordinator.api.get_first_home_id.assert_not_called()
+
+
+def test_history_isolated_by_meter_and_home(hass) -> None:
+    coordinator = _coordinator(hass)
+    modules = {
+        "a": LegrandModule(id="a", name="A", type="NLE", home_id="home-a"),
+        "b": LegrandModule(id="b", name="B", type="NLE", home_id="home-b"),
+        "a#5": LegrandModule(
+            id="a#5", name="Total", type="NLE", bridge="a", home_id="home-a"
+        ),
+        "b#5": LegrandModule(
+            id="b#5", name="Total", type="NLE", bridge="b", home_id="home-b"
+        ),
+    }
+    coordinator.data = LegrandEnergyData(
+        modules=modules,
+        homes={
+            "home-a": LegrandEnergyData(modules={}),
+            "home-b": LegrandEnergyData(modules={}),
+        },
+    )
+    start = datetime(2026, 11, 5, tzinfo=UTC)
+    end = start + timedelta(days=1)
+    assert coordinator.cached_energy_history(start=start, end=end) == []
+    assert (
+        coordinator.cached_energy_history(start=start, end=end, module_id="unknown")
+        == []
+    )
+    assert coordinator.cached_energy_history(start=start, end=end, module_id="b") == []
+    _, service_a = coordinator._services_for_home("home-a")
+    _, service_b = coordinator._services_for_home("home-b")
+    service_a.cached_energy_history = MagicMock(return_value=[{"energy_kwh": 1.0}])
+    service_b.cached_energy_history = MagicMock(return_value=[{"energy_kwh": 9.0}])
+    assert coordinator.cached_energy_history(start=start, end=end, module_id="b") == [
+        {"energy_kwh": 9.0}
+    ]
+    service_b.cached_energy_history.assert_called_once_with("b#5", start=start, end=end)
+    service_a.cached_energy_history.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_home_discovery_without_private_api(hass) -> None:
+    coordinator = _coordinator(hass, private=False)
+    module = LegrandModule(id="a", name="A", type="NLE", home_id="home-a")
+    coordinator._module_service.async_get = AsyncMock(return_value={"a": module})
+
+    data = await coordinator._async_update_data()
+
+    assert data.homes["home-a"].modules == {"a": module}
+    assert data.measurements is None
+    assert not coordinator._home_services
+
+
+def test_multiple_meters_in_same_home_have_distinct_totals() -> None:
+    modules = {
+        "a": LegrandModule(id="a", name="A", type="NLE", home_id="home"),
+        "b": LegrandModule(id="b", name="B", type="NLE", home_id="home"),
+        "a#5": LegrandModule(
+            id="a#5", name="Total", type="NLE", bridge="a", home_id="home"
+        ),
+        "b#5": LegrandModule(
+            id="b#5", name="Total", type="NLE", bridge="b", home_id="home"
+        ),
+    }
+    value_a = LegrandMeasurements(energy_today=1.0)
+    value_b = LegrandMeasurements(energy_today=9.0)
+    home = LegrandEnergyData(
+        modules=modules,
+        measurements=value_a,
+        measurements_by_module={"a#5": value_a, "b#5": value_b},
+    )
+    data = LegrandEnergyData(modules=modules, homes={"home": home})
+    assert data.for_module(modules["a"]) is home
+    assert data.for_module(modules["b"]).measurements is value_b
+    assert data.for_module(modules["b#5"]).measurements is value_b
+    assert data.for_module(None) is data
+    unknown = LegrandModule(id="c", name="C", type="NLE", home_id="unknown")
+    assert data.for_module(unknown).measurements is None
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_use_meter_home_not_first_home(hass, caplog) -> None:
+    coordinator = _coordinator(hass)
+    homes = {}
+    modules = {}
+    for letter in ("a", "b"):
+        module = LegrandModule(
+            id=f"{letter}#5",
+            name="Total",
+            type="NLE",
+            bridge=letter,
+            home_id=f"home-{letter}",
+        )
+        modules[module.id] = module
+        homes[f"home-{letter}"] = LegrandEnergyData(modules={module.id: module})
+    coordinator.data = LegrandEnergyData(modules=modules, homes=homes)
+    coordinator.api.get_first_home_id.return_value = "wrong-home"
+    coordinator.private_api.homestatus = AsyncMock(return_value={})
+    coordinator.private_api.get_home_measure = AsyncMock(return_value={})
+
+    await coordinator.async_debug_homestatus()
+    await coordinator.async_debug_native_price_fields()
+    await coordinator.async_debug_tariff_fields()
+
+    assert [
+        call.args[0] for call in coordinator.private_api.homestatus.await_args_list
+    ] == ["home-a", "home-b"]
+    requests = coordinator.private_api.get_home_measure.await_args_list
+    assert [
+        (call.kwargs["home"]["id"], call.kwargs["home"]["modules"][0]["id"])
+        for call in requests
+    ] == [("home-a", "a#5"), ("home-b", "b#5")]
+    assert caplog.text.count("contract=unavailable") == 2
+    coordinator.api.get_first_home_id.assert_not_called()
