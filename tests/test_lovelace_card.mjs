@@ -119,7 +119,7 @@ test("auto-discovers period and contract sensors for the selected EcoMeter", () 
   }};
   assert.equal(card._autoEntity(null, ["puissance_souscrite"]), prefix + "puissance_souscrite");
   assert.equal(card.children[0].children[0].children.at(-2).children[0].textContent, "Contrat et diagnostics");
-  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.4");
+  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.5");
   for (const [period, suffix] of [["week", "energie"], ["month", "energie_2"], ["year", "energie_3"]]) {
     card._period = period;
     assert.equal(card._periodEntity(), prefix + suffix);
@@ -814,4 +814,35 @@ test("retries Recorder fallback promptly and clears retry after native recovery"
   assert.equal(card._historySource, "netatmo");
   assert.equal(card._nativeRetryTimer, null);
   assert.ok(cleared >= 0);
+});
+
+
+test("switches EcoMeters without retaining explicit sensors from another home", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.a", cost_entity: "sensor.a_cost",
+    circuits: [{ entity: "sensor.a_circuit" }] });
+  card._hass = { states: {
+    "sensor.a": { state: "1" },
+    "sensor.b": { state: "9" },
+    "sensor.b_cost": { state: "2" },
+  }};
+  card._registry = {
+    "sensor.a": { entity_id: "sensor.a", platform: "legrand_energy",
+      config_entry_id: "entry", unique_id: "a_energy_today" },
+    "sensor.b": { entity_id: "sensor.b", platform: "legrand_energy",
+      config_entry_id: "entry", unique_id: "b_energy_today" },
+    "sensor.b_cost": { entity_id: "sensor.b_cost", platform: "legrand_energy",
+      config_entry_id: "entry", unique_id: "b_cost_today" },
+  };
+  card._history = [{ value: 123 }];
+  card._historyKey = "old";
+  card._selectMeter("sensor.b");
+  assert.equal(card._config.entity, "sensor.b");
+  assert.equal(card._config.cost_entity, "sensor.b_cost");
+  assert.equal(card._circuits().length, 0);
+  assert.equal(card._history, null);
+  assert.equal(card._historyKey, null);
+  card._selectMeter("sensor.a");
+  assert.equal(card._config.cost_entity, "sensor.a_cost");
+  assert.equal(card._circuits()[0].entity, "sensor.a_circuit");
 });
