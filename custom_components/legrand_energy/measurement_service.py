@@ -464,20 +464,19 @@ class MeasurementService:
                 gas_measurements_by_module[module_id] = fluid_measurements
 
         if contract is None or tariff_engine is None:
-            measurements_by_module = {
-                key: replace(
+            for module_id, value in measurements_by_module.items():
+                points = points_by_module.get(module_id, [])
+                measurements_by_module[module_id] = replace(
                     value,
                     energy_peak_today=None,
                     energy_off_peak_today=None,
-                    cost_today=None,
+                    cost_today=self._native_cost(points, today_start),
                     cost_peak_today=None,
                     cost_off_peak_today=None,
-                    cost_week=None,
-                    cost_month=None,
-                    cost_year=None,
+                    cost_week=self._native_cost(points, week_start),
+                    cost_month=self._native_cost(points, month_start),
+                    cost_year=self._native_cost(points, year_start),
                 )
-                for key, value in measurements_by_module.items()
-            }
 
         total_module = MeasurementProcessor.find_total_module(modules)
 
@@ -503,6 +502,16 @@ class MeasurementService:
             gas_measurements_by_module,
             projections,
         )
+
+    @staticmethod
+    def _native_cost(
+        points: list[EnergyPoint], start: datetime
+    ) -> float | None:
+        """Preserve native costs only when every available point has a price."""
+        period = MeasurementProcessor.points_since(points, start)
+        if not period or any(point.price is None for point in period):
+            return None
+        return sum(point.price or 0.0 for point in period)
 
     @staticmethod
     def _retain_recent_average(
