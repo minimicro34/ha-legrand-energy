@@ -356,9 +356,10 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         self, *, start: datetime, end: datetime, module_id: str | None = None
     ) -> list[dict[str, object]]:
         """Return cached history for the selected EcoMeter only."""
-        if self.data is None:
+        data: LegrandEnergyData | None = getattr(self, "data", None)
+        if data is None:
             return []
-        modules = self.data.modules
+        modules = data.modules
         if module_id is not None:
             anchor = modules.get(module_id)
             if anchor is None:
@@ -369,7 +370,7 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                 for key, value in modules.items()
                 if value.id == parent or value.bridge == parent
             }
-        elif len(self.data.homes) > 1:
+        elif len(data.homes) > 1:
             return []
         total = MeasurementProcessor.find_total_module(modules)
         if total is None:
@@ -447,14 +448,14 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             gas_measurements_by_module: dict[str, FluidMeasurements] = {}
             projections: LegrandProjections | None = None
 
-            home_id = self.api.get_first_home_id()
+            legacy_home_id = self.api.get_first_home_id()
 
             if (
                 self._contract_service is not None
                 and self._measurement_service is not None
-                and home_id is not None
+                and legacy_home_id is not None
             ):
-                contract = await self._contract_service.async_get(home_id)
+                contract = await self._contract_service.async_get(legacy_home_id)
                 tariff_engine = TariffEngine(contract) if contract is not None else None
 
                 if tariff_engine is not None:
@@ -473,7 +474,7 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                     gas_measurements_by_module,
                     projections,
                 ) = await self._measurement_service.async_get_all(
-                    home_id=home_id,
+                    home_id=legacy_home_id,
                     modules=modules,
                     contract=contract,
                     tariff_engine=tariff_engine,
