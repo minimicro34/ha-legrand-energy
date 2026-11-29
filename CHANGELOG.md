@@ -37,7 +37,7 @@ Planned for v1.3.7 (consolidates changes from v1.3.7-beta1 through v1.3.7-beta3 
 - Cover meter selection, configuration isolation, out-of-order chart responses, single-meter selector visibility, calendar rollover and native history recovery.
 - Cover period restoration after card recreation and graceful handling of blocked browser storage.
 
-### Community contributions
+### Contributors
 
 - Thanks to [@wallearnaud62-arch](https://github.com/wallearnaud62-arch) for reporting [#20](https://github.com/minimicro34/ha-legrand-energy/issues/20), providing anonymized contract data and identifying the relationship between electricity contracts and the homes containing EcoMeters. This feedback helped shape the multi-home implementation.
 
