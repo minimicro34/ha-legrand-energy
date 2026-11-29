@@ -463,6 +463,22 @@ class MeasurementService:
             else:
                 gas_measurements_by_module[module_id] = fluid_measurements
 
+        if contract is None or tariff_engine is None:
+            measurements_by_module = {
+                key: replace(
+                    value,
+                    energy_peak_today=None,
+                    energy_off_peak_today=None,
+                    cost_today=None,
+                    cost_peak_today=None,
+                    cost_off_peak_today=None,
+                    cost_week=None,
+                    cost_month=None,
+                    cost_year=None,
+                )
+                for key, value in measurements_by_module.items()
+            }
+
         total_module = MeasurementProcessor.find_total_module(modules)
 
         measurements = (
