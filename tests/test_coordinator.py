@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -372,3 +372,23 @@ async def test_native_price_diagnostic_skips_malformed_measurements(
     assert "measures=missing" in caplog.text
     assert "invalid measure structure" in caplog.text
     assert "no non-null price values in 1 rows" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_private_auth_warning_reports_update_interval(hass, caplog) -> None:
+    """Report a concise reason and the configured coordinator interval."""
+    coordinator = _coordinator(hass)
+    coordinator.update_interval = timedelta(seconds=45)
+    previous = LegrandEnergyData(modules={})
+    coordinator.data = previous
+    coordinator._module_service.async_get = AsyncMock(
+        side_effect=LegrandPrivateApiAuthenticationError(
+            "Unable to refresh private Netatmo authentication: "
+            "Netatmo checklogin did not return a new access token"
+        )
+    )
+
+    assert await coordinator._async_update_data() is previous
+    assert "checklogin: no access token" in caplog.text
+    assert "next scheduled update in ~45s" in caplog.text
+    assert "Unable to refresh private Netatmo authentication" not in caplog.text
