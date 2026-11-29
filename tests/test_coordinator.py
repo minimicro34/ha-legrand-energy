@@ -459,12 +459,10 @@ def test_history_isolated_by_meter_and_home(hass) -> None:
     _, service_b = coordinator._services_for_home("home-b")
     service_a.cached_energy_history = MagicMock(return_value=[{"energy_kwh": 1.0}])
     service_b.cached_energy_history = MagicMock(return_value=[{"energy_kwh": 9.0}])
-    assert coordinator.cached_energy_history(
-        start=start, end=end, module_id="b"
-    ) == [{"energy_kwh": 9.0}]
-    service_b.cached_energy_history.assert_called_once_with(
-        "b#5", start=start, end=end
-    )
+    assert coordinator.cached_energy_history(start=start, end=end, module_id="b") == [
+        {"energy_kwh": 9.0}
+    ]
+    service_b.cached_energy_history.assert_called_once_with("b#5", start=start, end=end)
     service_a.cached_energy_history.assert_not_called()
 
 
