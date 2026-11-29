@@ -418,10 +418,17 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
 
         except LegrandPrivateApiAuthenticationError as err:
             if self.data is not None:
+                reason = str(err).removeprefix(
+                    "Unable to refresh private Netatmo authentication: "
+                )
+                if reason == "Netatmo checklogin did not return a new access token":
+                    reason = "checklogin: no access token"
+                interval = self.update_interval or DEFAULT_SCAN_INTERVAL
                 _LOGGER.warning(
-                    "Private Netatmo authentication failed, "
-                    "keeping previous values: %s",
-                    err,
+                    "Private Netatmo authentication failed (%s); "
+                    "keeping cached data, next scheduled update in ~%ss",
+                    reason,
+                    int(interval.total_seconds()),
                 )
                 return self.data
 

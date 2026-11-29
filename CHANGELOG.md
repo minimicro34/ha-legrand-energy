@@ -6,6 +6,31 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.6] - 2026-11-29
+
+### Improved
+
+- Add progressive retry backoff for electricity contract requests after private API failures, including HTTP 5xx and network errors: 5, 15, 30 and 60 minutes (capped at 60 minutes).
+- Retain the last valid electricity contract during failures and restore normal hourly refresh after recovery.
+- Shorten private authentication warnings and report the approximate next scheduled update interval, without changing authentication or rate-limit handling.
+- Log contract recovery and the retry delay to improve troubleshooting.
+
+### Development
+
+- Require quality checks, HACS and Hassfest validation before signed releases.
+- Generate release validation metrics from the tested commit's quality log and coverage JSON artifact.
+- Validate manifest/tag consistency and prerelease flags; preserve generated release notes and support local signed dry-run tags.
+
+### Tests
+
+- Add regression tests for contract caching, progressive retry intervals, server and network errors, recovery, authentication and rate-limit exceptions, and the dynamic authentication warning.
+
+---
+
+[1.3.6]: https://github.com/minimicro34/ha-legrand-energy/compare/v1.3.5...v1.3.6
+
+---
+
 ## [1.3.5] - 2026-11-26
 
 ### Fixed
