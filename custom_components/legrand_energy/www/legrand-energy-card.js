@@ -1,5 +1,5 @@
 /* Legrand Energy Lovelace card — bundled with the integration. */
-const LEGRAND_ENERGY_CARD_VERSION = "1.0.4";
+const LEGRAND_ENERGY_CARD_VERSION = "1.0.5";
 class LegrandEnergyCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !config.entity.trim()) {
@@ -360,6 +360,9 @@ class LegrandEnergyCard extends HTMLElement {
         const result = await this._hass.callWS({
           type: "legrand_energy/cached_history",
           entry_id: entryId,
+          ...((this._registry || this._hass.entities)?.[entity]?.unique_id?.endsWith("_energy_today")
+            ? { module_id: (this._registry || this._hass.entities)[entity].unique_id.slice(0, -"_energy_today".length) }
+            : {}),
           start: start.toISOString(),
           end: end.toISOString(),
         });
