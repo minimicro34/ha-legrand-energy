@@ -365,7 +365,8 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                 return []
             parent = anchor.bridge or anchor.id
             modules = {
-                key: value for key, value in modules.items()
+                key: value
+                for key, value in modules.items()
                 if value.id == parent or value.bridge == parent
             }
         elif len(self.data.homes) > 1:
@@ -397,13 +398,20 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                     if self.private_api is None:
                         homes[home_id] = LegrandEnergyData(modules=home_modules)
                         continue
-                    contract_service, measurement_service = self._services_for_home(home_id)
+                    contract_service, measurement_service = self._services_for_home(
+                        home_id
+                    )
                     previous = self.data.homes.get(home_id) if self.data else None
                     homes[home_id] = await self._async_home_data(
-                        home_id, home_modules, contract_service, measurement_service, previous
+                        home_id,
+                        home_modules,
+                        contract_service,
+                        measurement_service,
+                        previous,
                     )
                 self._home_services = {
-                    key: value for key, value in self._home_services.items()
+                    key: value
+                    for key, value in self._home_services.items()
                     if key in grouped
                 }
                 primary = next(iter(homes.values()))
@@ -414,15 +422,18 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                     measurements=primary.measurements if len(homes) == 1 else None,
                     projections=primary.projections if len(homes) == 1 else None,
                     measurements_by_module={
-                        key: value for home in homes.values()
+                        key: value
+                        for home in homes.values()
                         for key, value in home.measurements_by_module.items()
                     },
                     water_measurements_by_module={
-                        key: value for home in homes.values()
+                        key: value
+                        for home in homes.values()
                         for key, value in home.water_measurements_by_module.items()
                     },
                     gas_measurements_by_module={
-                        key: value for home in homes.values()
+                        key: value
+                        for home in homes.values()
                         for key, value in home.gas_measurements_by_module.items()
                     },
                     homes=homes,
