@@ -531,8 +531,7 @@ async def test_diagnostics_use_meter_home_not_first_home(hass, caplog) -> None:
     await coordinator.async_debug_tariff_fields()
 
     assert [
-        call.args[0]
-        for call in coordinator.private_api.homestatus.await_args_list
+        call.args[0] for call in coordinator.private_api.homestatus.await_args_list
     ] == ["home-a", "home-b"]
     requests = coordinator.private_api.get_home_measure.await_args_list
     assert [
