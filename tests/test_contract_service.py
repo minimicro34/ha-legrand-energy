@@ -22,9 +22,7 @@ async def test_contract_backoff_and_recovery(status: int, caplog) -> None:
     service = ContractService(api)
     now = datetime(2026, 11, 29, 8, tzinfo=UTC)
     with (
-        patch(
-            "custom_components.legrand_energy.contract_service.dt_util.now"
-        ) as clock,
+        patch("custom_components.legrand_energy.contract_service.dt_util.now") as clock,
         patch(
             "custom_components.legrand_energy.contract_service.parse_contract"
         ) as parse,
@@ -33,9 +31,7 @@ async def test_contract_backoff_and_recovery(status: int, caplog) -> None:
         contract = parse.return_value
         assert await service.async_get("home") is contract
         now += timedelta(hours=1)
-        api.getcontracts.side_effect = LegrandPrivateApiError(
-            f"HTTP status {status}"
-        )
+        api.getcontracts.side_effect = LegrandPrivateApiError(f"HTTP status {status}")
         for count, minutes in enumerate((5, 15, 30, 60, 60), start=2):
             clock.return_value = now
             assert await service.async_get("home") is contract
