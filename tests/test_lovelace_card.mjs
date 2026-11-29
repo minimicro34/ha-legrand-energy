@@ -119,7 +119,7 @@ test("auto-discovers period and contract sensors for the selected EcoMeter", () 
   }};
   assert.equal(card._autoEntity(null, ["puissance_souscrite"]), prefix + "puissance_souscrite");
   assert.equal(card.children[0].children[0].children.at(-2).children[0].textContent, "Contrat et diagnostics");
-  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.6");
+  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.7");
   for (const [period, suffix] of [["week", "energie"], ["month", "energie_2"], ["year", "energie_3"]]) {
     card._period = period;
     assert.equal(card._periodEntity(), prefix + suffix);
@@ -900,4 +900,56 @@ test("single EcoMeter with projection and circuit sensors has no selector", () =
   assert.ok(!JSON.stringify(card.children).includes('"aria-label":"EcoMeter"'));
   card._selectMeter("sensor.projection");
   assert.equal(card._config.entity, "sensor.total");
+});
+
+
+test("new week keeps the first-values placeholder during Recorder retries", async () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.energy", week_entity: "sensor.week" });
+  card._period = "week";
+  const start = new Date(2026, 10, 30, 0, 0);
+  card._dateRange = () => ({ start, end: new Date(start.getTime() + 480000) });
+  card._registry = {
+    "sensor.energy": { config_entry_id: "entry", unique_id: "meter_energy_today" },
+  };
+  let nativeReady = false;
+  card._hass = {
+    states: { "sensor.energy": { state: "0" }, "sensor.week": { state: "0" } },
+    callWS: async (payload) => payload.type === "legrand_energy/cached_history"
+      ? { points: nativeReady ? [{
+        timestamp: start.toISOString(), energy_kwh: 0.1, interval_seconds: 300,
+        tariff: "HC",
+      }] : [] } : {},
+  };
+  const placeholder = () => JSON.stringify(card._chart());
+  const pending = card._loadHistory();
+  assert.match(placeholder(), /En attente des premières valeurs/);
+  await pending;
+  assert.equal(card._historySource, "recorder");
+  assert.match(placeholder(), /En attente des premières valeurs/);
+  assert.doesNotMatch(placeholder(), /Historique de secours Recorder/);
+  card._historyKey = null;
+  const retry = card._loadHistory();
+  assert.match(placeholder(), /En attente des premières valeurs/);
+  await retry;
+  nativeReady = true;
+  card._hass.states["sensor.week"].state = "0.1";
+  card._historyKey = null;
+  await card._loadHistory();
+  assert.equal(card._historySource, "netatmo");
+  assert.doesNotMatch(placeholder(), /En attente des premières valeurs/);
+  assert.equal(card._history[0].value, 0.1);
+});
+
+test("weekly history outside the first hour does not hide unavailable data", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.energy", week_entity: "sensor.week" });
+  card._period = "week";
+  const start = new Date(2026, 10, 30, 0, 0);
+  card._dateRange = () => ({ start, end: new Date(start.getTime() + 7200000) });
+  card._hass = { states: {
+    "sensor.energy": { state: "0" }, "sensor.week": { state: "0" },
+  }};
+  card._history = [];
+  assert.doesNotMatch(JSON.stringify(card._chart()), /En attente des premières valeurs/);
 });
