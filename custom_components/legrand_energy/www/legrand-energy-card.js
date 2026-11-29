@@ -1,5 +1,5 @@
 /* Legrand Energy Lovelace card — bundled with the integration. */
-const LEGRAND_ENERGY_CARD_VERSION = "1.0.7";
+const LEGRAND_ENERGY_CARD_VERSION = "1.0.8";
 class LegrandEnergyCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !config.entity.trim()) {
@@ -8,7 +8,7 @@ class LegrandEnergyCard extends HTMLElement {
     this._clearNativeRetry();
     this._baseConfig = { ...config };
     this._config = { ...config };
-    this._period = this._period || "day";
+    this._period = this._period || this._restorePeriod(config) || "day";
     this._history = null;
     this._historyKey = null;
     this._historySource = null;
@@ -21,6 +21,29 @@ class LegrandEnergyCard extends HTMLElement {
     this._unallocatedEnergy = 0;
     this._unallocatedGaps = 0;
     this._render();
+  }
+
+  _periodStorageKey(config = this._baseConfig) {
+    return "legrand-energy:period:" + JSON.stringify([
+      config?.entity, config?.title || "",
+    ]);
+  }
+
+  _restorePeriod(config) {
+    try {
+      const period = localStorage.getItem(this._periodStorageKey(config));
+      return ["day", "week", "month", "year"].includes(period) ? period : null;
+    } catch (_error) {
+      return null;
+    }
+  }
+
+  _rememberPeriod() {
+    try {
+      localStorage.setItem(this._periodStorageKey(), this._period);
+    } catch (_error) {
+      // Storage may be disabled or unavailable in the browser.
+    }
   }
 
   set hass(hass) {
@@ -1131,6 +1154,7 @@ class LegrandEnergyCard extends HTMLElement {
         ";color:" + (this._period === period ? "white" : "var(--primary-text-color)"));
       button.addEventListener("click", () => {
         this._period = period;
+        this._rememberPeriod();
         this._historyKey = null;
         this._history = null;
         this._render();
