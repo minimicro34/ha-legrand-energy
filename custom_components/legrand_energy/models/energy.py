@@ -97,9 +97,7 @@ class LegrandEnergyData:
             from ..helpers.measurement_processor import MeasurementProcessor
 
             total = MeasurementProcessor.find_total_module(circuits)
-            measurements = (
-                home.measurements_by_module.get(total.id) if total else None
-            )
+            measurements = home.measurements_by_module.get(total.id) if total else None
             if measurements is home.measurements:
                 return home
             return replace(
