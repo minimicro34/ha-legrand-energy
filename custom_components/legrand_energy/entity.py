@@ -19,7 +19,8 @@ def get_main_module_ids(coordinator: LegrandEnergyCoordinator) -> list[str]:
     modules = coordinator.data.modules
     referenced = {module.bridge for module in modules.values() if module.bridge}
     return [
-        module_id for module_id, module in modules.items()
+        module_id
+        for module_id, module in modules.items()
         if module.type == "NLE" and ("#" not in module_id or module_id in referenced)
     ]
 
