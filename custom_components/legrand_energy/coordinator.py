@@ -353,17 +353,33 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             )
 
     def cached_energy_history(
-        self, *, start: datetime, end: datetime
+        self, *, start: datetime, end: datetime, module_id: str | None = None
     ) -> list[dict[str, object]]:
-        """Return the total electricity series from the private API cache."""
-        if self._measurement_service is None or self.data is None:
+        """Return cached history for the selected EcoMeter only."""
+        if self.data is None:
             return []
-        total_module = MeasurementProcessor.find_total_module(self.data.modules)
-        if total_module is None:
+        modules = self.data.modules
+        if module_id is not None:
+            anchor = modules.get(module_id)
+            if anchor is None:
+                return []
+            parent = anchor.bridge or anchor.id
+            modules = {
+                key: value for key, value in modules.items()
+                if value.id == parent or value.bridge == parent
+            }
+        elif len(self.data.homes) > 1:
             return []
-        return self._measurement_service.cached_energy_history(
-            total_module.id, start=start, end=end
-        )
+        total = MeasurementProcessor.find_total_module(modules)
+        if total is None:
+            return []
+        service = self._measurement_service
+        if total.home_id is not None:
+            services = self._home_services.get(total.home_id)
+            service = services[1] if services else None
+        if service is None:
+            return []
+        return service.cached_energy_history(total.id, start=start, end=end)
 
     async def _async_update_data(self) -> LegrandEnergyData:
         """Fetch and assemble the latest Legrand Energy data."""
