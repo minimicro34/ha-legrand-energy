@@ -6,6 +6,7 @@ from typing import Any, cast
 import pytest
 
 from custom_components.legrand_energy import measurement_service as service_module
+from custom_components.legrand_energy.helpers.energy_series import EnergyPoint
 from custom_components.legrand_energy.measurement_service import MeasurementService
 from custom_components.legrand_energy.models import (
     FluidType,
@@ -486,3 +487,34 @@ def test_cached_energy_history_empty_before_first_poll(
         )
         == []
     )
+
+
+@pytest.mark.parametrize(
+    ("prices", "expected"),
+    [
+        ([], None),
+        ([None], None),
+        ([0.2, None], None),
+        ([0.0], 0.0),
+        ([0.2, 0.4], 0.6),
+    ],
+)
+def test_native_cost_requires_complete_prices(prices, expected) -> None:
+    start = datetime(2026, 7, 31, tzinfo=UTC)
+    points = [
+        EnergyPoint(timestamp=start, energy=100.0, price=price) for price in prices
+    ]
+    result = MeasurementService._native_cost(points, start)
+    if expected is None:
+        assert result is None
+    else:
+        assert result == pytest.approx(expected)
+
+
+def test_native_cost_excludes_previous_period() -> None:
+    start = datetime(2026, 7, 31, tzinfo=UTC)
+    points = [
+        EnergyPoint(timestamp=start - timedelta(days=1), energy=100.0),
+        EnergyPoint(timestamp=start, energy=100.0, price=0.25),
+    ]
+    assert MeasurementService._native_cost(points, start) == 0.25
