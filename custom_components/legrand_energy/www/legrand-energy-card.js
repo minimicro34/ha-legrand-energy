@@ -214,7 +214,7 @@ class LegrandEnergyCard extends HTMLElement {
       entry.config_entry_id === anchor.config_entry_id &&
       typeof entry.unique_id === "string" &&
       entry.unique_id.endsWith("_energy_today") &&
-      !entry.unique_id.includes("#") &&
+      !entry.unique_id.endsWith("_circuit_energy_today") &&
       this._hass?.states?.[entry.entity_id]
     );
   }
@@ -379,6 +379,9 @@ class LegrandEnergyCard extends HTMLElement {
     const key = [entity, this._period, start.toISOString(), Math.floor(end.getTime() / 300000)].join("|");
     if (key === this._historyKey) return;
     this._historyKey = key;
+    const request = Symbol();
+    this._historyRequest = request;
+    const isCurrent = () => this._historyRequest === request && this._historyKey === key;
     this._clearNativeRetry();
     const startedAvailable = Boolean(this._state(entity));
     this._historySource = null;
@@ -402,7 +405,7 @@ class LegrandEnergyCard extends HTMLElement {
           start: start.toISOString(),
           end: end.toISOString(),
         });
-        if (this._historyKey !== key) return;
+        if (!isCurrent()) return;
         if (Array.isArray(result?.points) && result.points.length) {
           const chart = this._netatmoChartData(result.points, start, end);
           if (chart.history.length) {
@@ -421,6 +424,7 @@ class LegrandEnergyCard extends HTMLElement {
         // Older integration versions or unavailable private history use Recorder.
       }
     }
+    if (!isCurrent()) return;
     let historyPeriod = period;
     let monthlyRows = [];
     try {
@@ -451,7 +455,7 @@ class LegrandEnergyCard extends HTMLElement {
           types: ["sum"],
         });
       }
-      if (this._historyKey !== key) return;
+      if (!isCurrent()) return;
       this._dayGranularity = historyPeriod === "5minute" ? 1800000 : 3600000;
       const rows = result?.[entity] || [];
       if (period === "month") monthlyRows = rows;
@@ -508,7 +512,7 @@ class LegrandEnergyCard extends HTMLElement {
           .sort((a, b) => a.time - b.time);
       }
     } catch (_error) {
-      if (this._historyKey !== key) return;
+      if (!isCurrent()) return;
       this._history = [];
       this._historyError = true;
     }
@@ -530,7 +534,7 @@ class LegrandEnergyCard extends HTMLElement {
             period: historyPeriod,
             types: ["sum"],
           });
-          if (this._historyKey === key) {
+          if (isCurrent()) {
             const deltas = (id) => {
               const rows = splitResult?.[id] || [];
               const values = new Map();
@@ -567,6 +571,7 @@ class LegrandEnergyCard extends HTMLElement {
         }
       }
     }
+    if (!isCurrent()) return;
     // The first monthly cumulative sample has no earlier monthly baseline.
     // Reconstruct only that month from daily cumulative statistics.
     if (period === "month" && !this._historyError && monthlyRows.length) {
@@ -590,7 +595,7 @@ class LegrandEnergyCard extends HTMLElement {
             period: "day",
             types: ["sum"],
           });
-          if (this._historyKey !== key) return;
+          if (!isCurrent()) return;
           const sum = (id) => {
             const entries = (daily?.[id] || []).filter((row) =>
               row.sum != null && Number.isFinite(Number(row.sum)) &&
@@ -654,6 +659,7 @@ class LegrandEnergyCard extends HTMLElement {
         }
       }
     }
+    if (!isCurrent()) return;
     // Monthly Recorder buckets are closed at the next month's boundary.
     // The ongoing month has no closing bucket yet: derive its partial
     // consumption from daily cumulative Recorder statistics instead.
@@ -678,7 +684,7 @@ class LegrandEnergyCard extends HTMLElement {
           period: "day",
           types: ["sum"],
         });
-        if (this._historyKey !== key) return;
+        if (!isCurrent()) return;
         const partial = (id) => {
           const rows = daily?.[id] || [];
           const stamp = (value) => typeof value === "number"
@@ -727,7 +733,7 @@ class LegrandEnergyCard extends HTMLElement {
         // Never fabricate a partial month if daily Recorder data is missing.
       }
     }
-    if (this._historyKey !== key) return;
+    if (!isCurrent()) return;
     this._historySource = "recorder";
     this._scheduleNativeRetry();
     // If startup completed during the Recorder request, retry native data.
@@ -752,7 +758,7 @@ class LegrandEnergyCard extends HTMLElement {
             no_attributes: true,
             significant_changes_only: false,
           });
-          if (this._historyKey === key) {
+          if (isCurrent()) {
             const entries = (Array.isArray(history) ? history[0] : []) || [];
             this._tariffHistory = entries.map((entry) => ({
               time: Date.parse(entry.last_changed || entry.last_updated),
