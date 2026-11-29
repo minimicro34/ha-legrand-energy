@@ -844,7 +844,7 @@ class LegrandEnergyCard extends HTMLElement {
     const displayRecorded = firstHour
       ? [{ time: today.getTime(), value: liveEnergy, live: true }]
       : recorded;
-    // Keep all twelve calendar months visible; missing statistics are not zero.
+    // Keep the full calendar week and year visible; missing statistics are not zero.
     // Absolute UTC hour boundaries preserve both 02:00 occurrences on DST
     // fallback days (25 slots) and skip the missing hour in spring (23 slots).
     const dayEnd = new Date(today);
@@ -855,6 +855,14 @@ class LegrandEnergyCard extends HTMLElement {
           const time = today.getTime() + index * (this._dayGranularity || 3600000);
           return displayRecorded.find((point) => point.time === time) ||
             { time, value: null };
+        })
+      : this._period === "week" && displayRecorded.length
+        ? Array.from({ length: 7 }, (_, index) => {
+          const date = new Date(today);
+          date.setDate(date.getDate() + index);
+          const matching = displayRecorded.find((point) =>
+            new Date(point.time).toDateString() === date.toDateString());
+          return matching || { time: date.getTime(), value: null };
         })
       : this._period === "year" && displayRecorded.length
         ? Array.from({ length: 12 }, (_, month) => {
@@ -919,7 +927,9 @@ class LegrandEnergyCard extends HTMLElement {
     const barInset = barGap / 2;
     const formatter = new Intl.DateTimeFormat(locale,
       this._period === "day" ? { hour: "2-digit", minute: "2-digit" } :
-        this._period === "year" ? { month: "short" } : { day: "2-digit", month: "2-digit" });
+        this._period === "year" ? { month: "short" } :
+          this._period === "week" ? { weekday: "short", day: "2-digit", month: "2-digit" } :
+            { day: "2-digit", month: "2-digit" });
     const fullDate = new Intl.DateTimeFormat(locale, {
       weekday: "short", day: "2-digit", month: "short", year: "numeric",
       hour: "2-digit", minute: "2-digit",
