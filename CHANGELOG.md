@@ -6,6 +6,18 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.7-beta2] - 2026-11-29
+
+### Fixed
+
+- Lovelace card 1.0.6 excludes projected consumption sensors from the EcoMeter selector, keeping the selector hidden on single-meter installations.
+
+### Tests
+
+- Reproduce the single-meter installation with projection and circuit entities.
+
+---
+
 ## [1.3.7-beta1] - 2026-11-29
 
 ### Added
