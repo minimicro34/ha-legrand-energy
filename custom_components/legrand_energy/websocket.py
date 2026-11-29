@@ -21,6 +21,7 @@ from .coordinator import LegrandEnergyCoordinator
 @websocket_command(
     {
         vol.Required("type"): "legrand_energy/cached_history",  # type: ignore[dict-item]
+        vol.Optional("module_id"): str,  # type: ignore[dict-item]
         vol.Required("entry_id"): str,  # type: ignore[dict-item]
         vol.Required("start"): str,  # type: ignore[dict-item]
         vol.Required("end"): str,  # type: ignore[dict-item]
@@ -57,7 +58,12 @@ async def async_cached_history(
         connection.send_error(msg["id"], "not_ready", "Legrand Energy is not ready")
         return
 
-    rows = coordinator.cached_energy_history(start=start, end=end)
+    if "module_id" in msg:
+        rows = coordinator.cached_energy_history(
+            start=start, end=end, module_id=msg["module_id"]
+        )
+    else:
+        rows = coordinator.cached_energy_history(start=start, end=end)
     connection.send_result(msg["id"], {"points": rows})
 
 
