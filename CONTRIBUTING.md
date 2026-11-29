@@ -97,7 +97,7 @@ and `docs/`.
 When changing the card:
 
 - Keep entity discovery scoped to the selected EcoMeter; do not mix circuits from different devices.
-- Use Home Assistant Recorder statistics for historical charts. Do not invent missing measurements or present interval-average power as instantaneous power.
+- Prefer native Home + Control cached interval history for historical charts, with Home Assistant Recorder statistics as a fallback. Do not invent missing measurements or present interval-average power as instantaneous power.
 - Preserve the HP/HC breakdown, daylight-saving transitions and N/R (unallocated energy) handling.
 - Mark incomplete Recorder months as partial rather than presenting them as full-month totals.
 - Avoid exposing credentials, tokens, location information or other private details in card diagnostics or screenshots.
