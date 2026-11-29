@@ -40,10 +40,19 @@ def test_parse_contract() -> None:
 
 
 def test_incomplete_contract_does_not_block_setup() -> None:
-    data = {"body": {"contracts": [
-        {"type": "electricity", "selected": True, "power_threshold": 12,
-         "contract_power_unit": "kVA", "version": 2},
-    ]}}
+    data = {
+        "body": {
+            "contracts": [
+                {
+                    "type": "electricity",
+                    "selected": True,
+                    "power_threshold": 12,
+                    "contract_power_unit": "kVA",
+                    "version": 2,
+                },
+            ]
+        }
+    }
     assert parse_contract(data) is None
 
 
@@ -62,6 +71,16 @@ def test_complete_contract_after_incomplete_schedule() -> None:
         contract = parse_contract({"body": {"contracts": contracts}})
         assert contract is not None
         assert contract.id == "contract-b"
-    assert parse_contract({"body": {"contracts": [
-        complete, {**complete, "id": "other"},
-    ]}}) is None
+    assert (
+        parse_contract(
+            {
+                "body": {
+                    "contracts": [
+                        complete,
+                        {**complete, "id": "other"},
+                    ]
+                }
+            }
+        )
+        is None
+    )
