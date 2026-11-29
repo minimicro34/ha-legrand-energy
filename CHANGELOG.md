@@ -8,13 +8,38 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+Planned for v1.3.7 (consolidates changes from v1.3.7-beta1 through v1.3.7-beta3 and subsequent improvements).
+
+### Added
+
+- Multi-home and multi-EcoMeter discovery, retaining the home ID associated with each module.
+- Independent contract retrieval, measurement caches and retry mechanisms for each home.
+- Main sensors and devices for each EcoMeter, preserving existing entity unique IDs.
+- Meter-specific cached history and an automatic EcoMeter selector in the bundled Lovelace card.
+
+### Improved
+
+- Scope Home + Control status, tariff and native price diagnostic probes to the appropriate homes.
+- Update the bundled Lovelace card to **1.0.8**, remembering the selected Day, Week, Month or Year period across card recreation and app reopening, independently for each configured energy entity and title.
+
 ### Fixed
 
-- Lovelace card 1.0.8 remembers the selected chart period across card recreation and Companion app reopening, independently for each configured energy entity and title.
+- Handle incomplete or ambiguous electricity schedules without blocking setup ([#20](https://github.com/minimicro34/ha-legrand-energy/issues/20)).
+- Preserve complete native electricity costs when contract information is unavailable, rather than reporting unknown costs as zero.
+- Ignore obsolete chart responses when switching EcoMeters, including rapid A-to-B-to-A switching.
+- Exclude projection and circuit entities from the EcoMeter selector; keep it hidden on single-meter installations.
+- Keep a stable first-values placeholder during history retries in the first hour of a new calendar period.
 
 ### Tests
 
-- Cover period restoration and blocked browser storage.
+- Cover multi-home discovery, incomplete and malformed contracts, independent contract backoff and recovery, native cost completeness and period boundaries.
+- Cover independent meter totals, home-scoped diagnostics and meter-specific WebSocket history routing.
+- Cover meter selection, configuration isolation, out-of-order chart responses, single-meter selector visibility, calendar rollover and native history recovery.
+- Cover period restoration after card recreation and graceful handling of blocked browser storage.
+
+### Community contributions
+
+- Thanks to [@wallearnaud62-arch](https://github.com/wallearnaud62-arch) for reporting [#20](https://github.com/minimicro34/ha-legrand-energy/issues/20), providing anonymized contract data and identifying the relationship between electricity contracts and the homes containing EcoMeters. This feedback helped shape the multi-home implementation.
 
 ---
 
