@@ -28,6 +28,7 @@ from .models import (
     FluidMeasurements,
     LegrandEnergyData,
     LegrandMeasurements,
+    LegrandModule,
     LegrandProjections,
 )
 from .models.contract import Contract
@@ -73,6 +74,20 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         self._measurement_service = (
             MeasurementService(private_api) if private_api is not None else None
         )
+
+        self._home_services: dict[str, tuple[ContractService, MeasurementService]] = {}
+
+    def _services_for_home(
+        self, home_id: str
+    ) -> tuple[ContractService, MeasurementService]:
+        """Keep private caches and backoffs isolated by home."""
+        if home_id not in self._home_services:
+            assert self.private_api is not None
+            self._home_services[home_id] = (
+                ContractService(self.private_api),
+                MeasurementService(self.private_api),
+            )
+        return self._home_services[home_id]
 
     async def async_debug_homestatus(self) -> None:
         """Log a sanitized summary of the private Home + Control status."""
@@ -355,6 +370,48 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         try:
             modules = await self._module_service.async_get()
 
+            grouped: dict[str, dict[str, LegrandModule]] = {}
+            for module_id, module in modules.items():
+                if module.home_id is not None:
+                    grouped.setdefault(module.home_id, {})[module_id] = module
+
+            if grouped:
+                homes: dict[str, LegrandEnergyData] = {}
+                for home_id, home_modules in sorted(grouped.items()):
+                    if self.private_api is None:
+                        homes[home_id] = LegrandEnergyData(modules=home_modules)
+                        continue
+                    contract_service, measurement_service = self._services_for_home(home_id)
+                    previous = self.data.homes.get(home_id) if self.data else None
+                    homes[home_id] = await self._async_home_data(
+                        home_id, home_modules, contract_service, measurement_service, previous
+                    )
+                self._home_services = {
+                    key: value for key, value in self._home_services.items()
+                    if key in grouped
+                }
+                primary = next(iter(homes.values()))
+                return LegrandEnergyData(
+                    modules=modules,
+                    contract=primary.contract if len(homes) == 1 else None,
+                    tariff=primary.tariff if len(homes) == 1 else None,
+                    measurements=primary.measurements if len(homes) == 1 else None,
+                    projections=primary.projections if len(homes) == 1 else None,
+                    measurements_by_module={
+                        key: value for home in homes.values()
+                        for key, value in home.measurements_by_module.items()
+                    },
+                    water_measurements_by_module={
+                        key: value for home in homes.values()
+                        for key, value in home.water_measurements_by_module.items()
+                    },
+                    gas_measurements_by_module={
+                        key: value for home in homes.values()
+                        for key, value in home.gas_measurements_by_module.items()
+                    },
+                    homes=homes,
+                )
+
             contract: Contract | None = None
             tariff: TariffState | None = None
             measurements: LegrandMeasurements | None = None
@@ -439,3 +496,45 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
 
         except LegrandEnergyApiError as err:
             raise UpdateFailed(f"Unable to update Legrand Energy data: {err}") from err
+
+    async def _async_home_data(
+        self,
+        home_id: str,
+        modules: dict[str, LegrandModule],
+        contract_service: ContractService,
+        measurement_service: MeasurementService,
+        previous: LegrandEnergyData | None,
+    ) -> LegrandEnergyData:
+        """Fetch data for exactly one home."""
+        contract = await contract_service.async_get(home_id)
+        engine = TariffEngine(contract) if contract is not None else None
+        tariff = None
+        if engine is not None:
+            try:
+                tariff = engine.current_state(dt_util.now())
+            except ValueError as err:
+                _LOGGER.warning("Unable to determine current tariff: %s", err)
+                engine = None
+        (
+            measurements,
+            electricity,
+            water,
+            gas,
+            projections,
+        ) = await measurement_service.async_get_all(
+            home_id=home_id,
+            modules=modules,
+            contract=contract,
+            tariff_engine=engine,
+            previous_data=previous,
+        )
+        return LegrandEnergyData(
+            modules=modules,
+            contract=contract,
+            tariff=tariff,
+            measurements=measurements,
+            measurements_by_module=electricity,
+            water_measurements_by_module=water,
+            gas_measurements_by_module=gas,
+            projections=projections,
+        )
