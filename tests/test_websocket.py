@@ -112,3 +112,20 @@ def test_registers_websocket_command(hass) -> None:
         async_register(hass)
 
     register.assert_called_once_with(hass, async_cached_history)
+
+
+@pytest.mark.asyncio
+async def test_history_routes_to_requested_meter(hass) -> None:
+    connection = MagicMock()
+    coordinator = MagicMock(spec=LegrandEnergyCoordinator)
+    coordinator.cached_energy_history.return_value = []
+    entry = MagicMock(domain="legrand_energy", runtime_data=coordinator)
+    with patch.object(hass.config_entries, "async_get_entry", return_value=entry):
+        async_cached_history(hass, connection, _request(module_id="meter-b"))
+
+    coordinator.cached_energy_history.assert_called_once_with(
+        start=datetime(2026, 11, 4, tzinfo=UTC),
+        end=datetime(2026, 11, 4, 12, tzinfo=UTC),
+        module_id="meter-b",
+    )
+    connection.send_result.assert_called_once_with(1, {"points": []})
