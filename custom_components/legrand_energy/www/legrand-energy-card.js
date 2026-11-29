@@ -5,6 +5,8 @@ class LegrandEnergyCard extends HTMLElement {
     if (!config || typeof config.entity !== "string" || !config.entity.trim()) {
       throw new Error("Legrand Energy: an energy entity is required");
     }
+    this._clearNativeRetry();
+    this._baseConfig = { ...config };
     this._config = { ...config };
     this._period = this._period || "day";
     this._history = null;
@@ -201,6 +203,40 @@ class LegrandEnergyCard extends HTMLElement {
       if (this._hass?.states?.[id]) return id;
     }
     return null;
+  }
+
+  _meterOptions() {
+    const registry = this._registry || this._hass?.entities;
+    const anchor = registry?.[this._baseConfig?.entity];
+    if (!anchor?.config_entry_id) return [];
+    return Object.values(registry).filter((entry) =>
+      entry.platform === "legrand_energy" &&
+      entry.config_entry_id === anchor.config_entry_id &&
+      typeof entry.unique_id === "string" &&
+      entry.unique_id.endsWith("_energy_today") &&
+      !entry.unique_id.includes("#") &&
+      this._hass?.states?.[entry.entity_id]
+    );
+  }
+
+  _selectMeter(entity) {
+    if (!this._meterOptions().some((entry) => entry.entity_id === entity)) return;
+    const base = this._baseConfig;
+    if (entity === base.entity) {
+      this.setConfig(base);
+    } else {
+      this.setConfig({ entity, title: base.title });
+      this._baseConfig = base;
+      const fields = {
+        power_entity: "average_power", cost_entity: "cost_today",
+        tariff_entity: "current_tariff", current_price_entity: "current_price",
+      };
+      for (const [key, suffix] of Object.entries(fields)) {
+        this._config[key] = this._autoEntity(null, [], suffix);
+      }
+    }
+    this._render();
+    void this._loadHistory();
   }
 
   _circuits() {
@@ -1023,6 +1059,21 @@ class LegrandEnergyCard extends HTMLElement {
     const wrapper = this._element("div", undefined, "padding:16px");
     wrapper.appendChild(this._element("h2", this._config.title || "Legrand Energy",
       "margin:0 0 12px"));
+    const meters = this._meterOptions();
+    if (meters.length > 1) {
+      const selector = this._element("select", undefined,
+        "width:100%;margin-bottom:12px;padding:8px;color:var(--primary-text-color);background:var(--card-background-color)");
+      selector.setAttribute("aria-label", "EcoMeter");
+      for (const meter of meters) {
+        const option = this._element("option",
+          this._hass.states[meter.entity_id]?.attributes?.friendly_name || meter.entity_id);
+        option.value = meter.entity_id;
+        option.selected = meter.entity_id === this._config.entity;
+        selector.appendChild(option);
+      }
+      selector.addEventListener("change", () => this._selectMeter(selector.value));
+      wrapper.appendChild(selector);
+    }
 
     const metrics = this._element("div", undefined,
       "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px");
