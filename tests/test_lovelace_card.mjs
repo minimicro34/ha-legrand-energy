@@ -988,3 +988,57 @@ test("period selection still works when browser storage is blocked", () => {
   card.children[0].children[0].children[2].children[2].on_click();
   assert.equal(card._period, "month");
 });
+
+
+test("weekly chart reserves seven calendar days without inventing measurements", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.energy", week_entity: "sensor.week" });
+  card._period = "week";
+  const start = new Date(2026, 10, 30);
+  const end = new Date(2026, 10, 30, 0, 36);
+  card._dateRange = () => ({ start, end });
+  card._hass = {
+    locale: { language: "fr-FR" },
+    states: { "sensor.energy": { state: "0.392" }, "sensor.week": { state: "0.392" } },
+  };
+  card._history = [{ time: start.getTime(), value: 0.392 }];
+  card._splitHistory = {
+    peak: new Map([[start.getTime(), 0.078]]),
+    offPeak: new Map([[start.getTime(), 0.314]]),
+  };
+  const chart = card._chart();
+  const svg = chart.children.find((element) => element.viewBox);
+  const labels = svg.children.filter((element) => element.y === 207);
+  assert.equal(labels.length, 7);
+  const formatter = new Intl.DateTimeFormat("fr-FR", {
+    weekday: "short", day: "2-digit", month: "2-digit",
+  });
+  for (let index = 0; index < 7; index++) {
+    const date = new Date(start);
+    date.setDate(date.getDate() + index);
+    assert.equal(labels[index].textContent, formatter.format(date));
+  }
+  const bars = svg.children.filter((element) => element.rx === 2);
+  assert.equal(bars.length, 2); // One measured day, with HP overlay.
+  assert.equal(bars[0].width, (800 - 56 - 12) / 7 - 4);
+  assert.equal(bars[0].fill, "#28558b");
+  assert.equal(bars[1].fill, "#4f86f7");
+  assert.match(chart.children.at(-1).textContent, /1 période$/);
+  assert.equal(card._history.length, 1);
+});
+
+test("weekly calendar slots retain missing days across a daylight saving transition", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.energy", week_entity: "sensor.week" });
+  card._period = "week";
+  const start = new Date(2026, 9, 19);
+  const sunday = new Date(2026, 9, 25);
+  card._dateRange = () => ({ start, end: new Date(2026, 9, 25, 23) });
+  card._hass = { states: { "sensor.week": { state: "2" } } };
+  card._history = [{ time: sunday.getTime(), value: 2 }];
+  const svg = card._chart().children.find((element) => element.viewBox);
+  const bars = svg.children.filter((element) => element.rx === 2);
+  assert.equal(bars.length, 1);
+  assert.ok(Math.abs(bars[0].x - (56 + 6 * (800 - 56 - 12) / 7 + 2)) < 0.0001);
+  assert.equal(svg.children.filter((element) => element.y === 207).length, 7);
+});
