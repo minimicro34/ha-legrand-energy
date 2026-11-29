@@ -84,3 +84,18 @@ def test_complete_contract_after_incomplete_schedule() -> None:
         )
         is None
     )
+
+
+def test_empty_and_malformed_contracts() -> None:
+    assert parse_contract({}) is None
+    raw = {
+        "id": "contract",
+        "type": "electricity",
+        "tariff": "custom",
+        "tariff_option": "peak_and_off_peak",
+        "power_threshold": 12,
+        "contract_power_unit": "kVA",
+        "zones": [{"id": 0}],
+    }
+    assert parse_contract({"body": {"contracts": [raw]}}) is None
+    assert parse_contract({"body": {"contracts": [None]}}) is None
