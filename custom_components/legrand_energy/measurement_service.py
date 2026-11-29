@@ -504,9 +504,7 @@ class MeasurementService:
         )
 
     @staticmethod
-    def _native_cost(
-        points: list[EnergyPoint], start: datetime
-    ) -> float | None:
+    def _native_cost(points: list[EnergyPoint], start: datetime) -> float | None:
         """Preserve native costs only when every available point has a price."""
         period = MeasurementProcessor.points_since(points, start)
         if not period or any(point.price is None for point in period):
