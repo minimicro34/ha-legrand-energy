@@ -119,7 +119,7 @@ test("auto-discovers period and contract sensors for the selected EcoMeter", () 
   }};
   assert.equal(card._autoEntity(null, ["puissance_souscrite"]), prefix + "puissance_souscrite");
   assert.equal(card.children[0].children[0].children.at(-2).children[0].textContent, "Contrat et diagnostics");
-  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.7");
+  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.8");
   for (const [period, suffix] of [["week", "energie"], ["month", "energie_2"], ["year", "energie_3"]]) {
     card._period = period;
     assert.equal(card._periodEntity(), prefix + suffix);
@@ -952,4 +952,39 @@ test("weekly history outside the first hour does not hide unavailable data", () 
   }};
   card._history = [];
   assert.doesNotMatch(JSON.stringify(card._chart()), /En attente des premières valeurs/);
+});
+
+
+test("restores selected period after Companion recreates the card", () => {
+  const values = new Map();
+  const localStorage = {
+    getItem: (key) => values.get(key),
+    setItem: (key, value) => values.set(key, value),
+  };
+  const config = { entity: "sensor.energy" };
+  const { card } = createCard({ localStorage });
+  card.setConfig(config);
+  card.hass = { states: { "sensor.energy": { state: "1" } } };
+  const tabs = card.children[0].children[0].children[2];
+  tabs.children[1].on_click();
+  assert.equal(card._period, "week");
+  const recreated = createCard({ localStorage }).card;
+  recreated.setConfig(config);
+  assert.equal(recreated._period, "week");
+  const other = createCard({ localStorage }).card;
+  other.setConfig({ entity: "sensor.other" });
+  assert.equal(other._period, "day");
+});
+
+test("period selection still works when browser storage is blocked", () => {
+  const localStorage = {
+    getItem: () => { throw new Error("blocked"); },
+    setItem: () => { throw new Error("blocked"); },
+  };
+  const { card } = createCard({ localStorage });
+  card.setConfig({ entity: "sensor.energy" });
+  assert.equal(card._period, "day");
+  card.hass = { states: { "sensor.energy": { state: "1" } } };
+  card.children[0].children[0].children[2].children[2].on_click();
+  assert.equal(card._period, "month");
 });
