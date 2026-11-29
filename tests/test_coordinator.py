@@ -504,3 +504,40 @@ def test_multiple_meters_in_same_home_have_distinct_totals() -> None:
     assert data.for_module(None) is data
     unknown = LegrandModule(id="c", name="C", type="NLE", home_id="unknown")
     assert data.for_module(unknown).measurements is None
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_use_meter_home_not_first_home(hass, caplog) -> None:
+    coordinator = _coordinator(hass)
+    homes = {}
+    modules = {}
+    for letter in ("a", "b"):
+        module = LegrandModule(
+            id=f"{letter}#5",
+            name="Total",
+            type="NLE",
+            bridge=letter,
+            home_id=f"home-{letter}",
+        )
+        modules[module.id] = module
+        homes[f"home-{letter}"] = LegrandEnergyData(modules={module.id: module})
+    coordinator.data = LegrandEnergyData(modules=modules, homes=homes)
+    coordinator.api.get_first_home_id.return_value = "wrong-home"
+    coordinator.private_api.homestatus = AsyncMock(return_value={})
+    coordinator.private_api.get_home_measure = AsyncMock(return_value={})
+
+    await coordinator.async_debug_homestatus()
+    await coordinator.async_debug_native_price_fields()
+    await coordinator.async_debug_tariff_fields()
+
+    assert [
+        call.args[0]
+        for call in coordinator.private_api.homestatus.await_args_list
+    ] == ["home-a", "home-b"]
+    requests = coordinator.private_api.get_home_measure.await_args_list
+    assert [
+        (call.kwargs["home"]["id"], call.kwargs["home"]["modules"][0]["id"])
+        for call in requests
+    ] == [("home-a", "a#5"), ("home-b", "b#5")]
+    assert caplog.text.count("contract=unavailable") == 2
+    coordinator.api.get_first_home_id.assert_not_called()
