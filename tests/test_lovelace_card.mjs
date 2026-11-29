@@ -119,7 +119,7 @@ test("auto-discovers period and contract sensors for the selected EcoMeter", () 
   }};
   assert.equal(card._autoEntity(null, ["puissance_souscrite"]), prefix + "puissance_souscrite");
   assert.equal(card.children[0].children[0].children.at(-2).children[0].textContent, "Contrat et diagnostics");
-  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.5");
+  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.6");
   for (const [period, suffix] of [["week", "energie"], ["month", "energie_2"], ["year", "energie_3"]]) {
     card._period = period;
     assert.equal(card._periodEntity(), prefix + suffix);
@@ -879,4 +879,25 @@ test("ignores an obsolete history response after A to B to A switching", async (
   await initial;
   assert.equal(card._historySource, "netatmo");
   assert.equal(card._history.reduce((sum, point) => sum + point.value, 0), 3);
+});
+
+
+test("single EcoMeter with projection and circuit sensors has no selector", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.total" });
+  card._registry = Object.fromEntries([
+    ["total", "meter_energy_today"],
+    ["projection", "meter_projected_energy_today"],
+    ["circuit", "meter#5_circuit_energy_today"],
+  ].map(([name, unique_id]) => ["sensor." + name, {
+    entity_id: "sensor." + name, unique_id, platform: "legrand_energy",
+    config_entry_id: "entry",
+  }]));
+  card.hass = { states: Object.fromEntries(["total", "projection", "circuit"]
+    .map((name) => ["sensor." + name, { state: "1" }])) };
+  assert.deepEqual(Array.from(card._meterOptions(), (entry) => entry.entity_id),
+    ["sensor.total"]);
+  assert.ok(!JSON.stringify(card.children).includes('"aria-label":"EcoMeter"'));
+  card._selectMeter("sensor.projection");
+  assert.equal(card._config.entity, "sensor.total");
 });
