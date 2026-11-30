@@ -6,9 +6,7 @@ The format is based on Keep a Changelog.
 
 ---
 
-## [Unreleased]
-
-Planned for v1.3.7 (consolidates changes from v1.3.7-beta1 through v1.3.7-beta3 and subsequent improvements).
+## [1.3.7] - 2026-11-30
 
 ### Added
 
@@ -41,7 +39,7 @@ Planned for v1.3.7 (consolidates changes from v1.3.7-beta1 through v1.3.7-beta3 
 
 ### Contributors
 
-- Thanks to [@wallearnaud62-arch](https://github.com/wallearnaud62-arch) for reporting [#20](https://github.com/minimicro34/ha-legrand-energy/issues/20), providing anonymized contract data and identifying the relationship between electricity contracts and the homes containing EcoMeters. This feedback helped shape the multi-home implementation.
+- Thanks to [@wallearnaud62-arch](https://github.com/wallearnaud62-arch) for reporting [#20](https://github.com/minimicro34/ha-legrand-energy/issues/20), providing anonymized contract data and identifying the relationship between electricity contracts and the homes containing EcoMeters. This feedback helped shape the multi-home implementation. Thanks also for confirming that beta3 resolves the setup failure on an account with three Netatmo homes and one EcoMeter.
 
 ---
 
