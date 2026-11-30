@@ -43,6 +43,10 @@ The format is based on Keep a Changelog.
 
 ---
 
+[1.3.7]: https://github.com/minimicro34/ha-legrand-energy/compare/v1.3.6...v1.3.7
+
+---
+
 ## [1.3.7-beta3] - 2026-11-30
 
 ### Fixed
