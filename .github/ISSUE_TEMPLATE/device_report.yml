@@ -1,0 +1,103 @@
+name: "Device / compatibility report"
+description: "Report device or service compatibility for Legrand Energy."
+title: "[Device]: "
+labels:
+  - "compatibility"
+body:
+  - type: "markdown"
+    attributes:
+      value: "Check existing issues before submitting. Review and redact all logs, diagnostics and screenshots. Never share account emails, passwords, OAuth client credentials, tokens, cookies, home IDs, addresses, coordinates or identifiable contract details. Report security vulnerabilities privately according to [SECURITY.md](https://github.com/minimicro34/ha-legrand-energy/blob/main/SECURITY.md)."
+  - type: "input"
+    id: "ha_version"
+    attributes:
+      label: "Home Assistant version"
+    validations:
+      required: true
+  - type: "input"
+    id: "integration_version"
+    attributes:
+      label: "Integration version"
+    validations:
+      required: true
+  - type: "input"
+    id: "model"
+    attributes:
+      label: "Legrand device model"
+    validations:
+      required: true
+  - type: "input"
+    id: "firmware"
+    attributes:
+      label: "Device firmware version (if known)"
+      description: "Enter Unknown if you cannot determine the version."
+    validations:
+      required: false
+  - type: "dropdown"
+    id: "status"
+    attributes:
+      label: "Compatibility status"
+      options:
+        - "Fully working"
+        - "Partially working"
+        - "Not working"
+    validations:
+      required: true
+  - type: "dropdown"
+    id: "working"
+    attributes:
+      label: "Working features"
+      options:
+        - "Electricity"
+        - "Cold water"
+        - "Hot water"
+        - "Gas"
+        - "Contract / tariffs"
+        - "Costs"
+        - "Historical data"
+        - "Lovelace card"
+      multiple: true
+    validations:
+      required: false
+  - type: "textarea"
+    id: "missing"
+    attributes:
+      label: "Missing or incorrect features"
+      description: "Describe missing, incorrect or untested features."
+    validations:
+      required: false
+  - type: "textarea"
+    id: "context"
+    attributes:
+      label: "Technical context"
+      description: "Does Home + Control show the same data? Include the affected period, units, expected and actual readings, and whether the app data is delayed, if relevant."
+    validations:
+      required: false
+  - type: "textarea"
+    id: "diagnostics"
+    attributes:
+      label: "Diagnostics"
+      description: "Settings → Devices & services → Legrand Energy → ⋮ → Download diagnostics, if available. Review and redact before attaching. If unavailable, explain why."
+    validations:
+      required: false
+  - type: "textarea"
+    id: "logs"
+    attributes:
+      label: "Relevant logs"
+      description: "Paste relevant redacted Home Assistant logs."
+    validations:
+      required: false
+  - type: "textarea"
+    id: "additional"
+    attributes:
+      label: "Additional information"
+    validations:
+      required: false
+  - type: "checkboxes"
+    id: "confirmation"
+    attributes:
+      label: "Before submitting"
+      options:
+        - label: "I have checked existing issues."
+          required: true
+        - label: "I have removed sensitive information from everything I am sharing."
+          required: true

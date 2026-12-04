@@ -1,0 +1,112 @@
+name: "Bug report"
+description: "Report a bug, regression or unexpected behavior."
+title: "[Bug]: "
+labels:
+  - "bug"
+body:
+  - type: "markdown"
+    attributes:
+      value: "Check existing issues before submitting. Review and redact all logs, diagnostics and screenshots. Never share account emails, passwords, OAuth client credentials, tokens, cookies, home IDs, addresses, coordinates or identifiable contract details. Report security vulnerabilities privately according to [SECURITY.md](https://github.com/minimicro34/ha-legrand-energy/blob/main/SECURITY.md)."
+  - type: "input"
+    id: "ha_version"
+    attributes:
+      label: "Home Assistant version"
+    validations:
+      required: true
+  - type: "input"
+    id: "integration_version"
+    attributes:
+      label: "Integration version"
+    validations:
+      required: true
+  - type: "input"
+    id: "model"
+    attributes:
+      label: "Legrand device model"
+    validations:
+      required: true
+  - type: "input"
+    id: "firmware"
+    attributes:
+      label: "Device firmware version (if known)"
+      description: "Enter Unknown if you cannot determine the version."
+    validations:
+      required: false
+  - type: "dropdown"
+    id: "area"
+    attributes:
+      label: "Affected area"
+      options:
+        - "OAuth2 / setup"
+        - "Home + Control private authentication"
+        - "API errors / rate limits"
+        - "Electricity / average power"
+        - "Water / gas"
+        - "Circuits"
+        - "Contract / tariffs / costs"
+        - "Historical data / Recorder"
+        - "Lovelace card"
+        - "Other / Not sure"
+    validations:
+      required: true
+  - type: "input"
+    id: "last_working"
+    attributes:
+      label: "Last working integration version"
+      description: "If this is a regression."
+    validations:
+      required: false
+  - type: "textarea"
+    id: "problem"
+    attributes:
+      label: "Describe the bug"
+    validations:
+      required: true
+  - type: "textarea"
+    id: "steps"
+    attributes:
+      label: "Steps to reproduce"
+    validations:
+      required: true
+  - type: "textarea"
+    id: "expected"
+    attributes:
+      label: "Expected behavior"
+    validations:
+      required: true
+  - type: "textarea"
+    id: "context"
+    attributes:
+      label: "Technical context"
+      description: "Does Home + Control show the same data? Include the affected period, units, expected and actual readings, and whether the app data is delayed, if relevant."
+    validations:
+      required: false
+  - type: "textarea"
+    id: "diagnostics"
+    attributes:
+      label: "Diagnostics"
+      description: "Settings → Devices & services → Legrand Energy → ⋮ → Download diagnostics, if available. Review and redact before attaching. If unavailable, explain why."
+    validations:
+      required: false
+  - type: "textarea"
+    id: "logs"
+    attributes:
+      label: "Relevant logs"
+      description: "Paste relevant redacted Home Assistant logs."
+    validations:
+      required: false
+  - type: "textarea"
+    id: "additional"
+    attributes:
+      label: "Additional information / screenshots"
+    validations:
+      required: false
+  - type: "checkboxes"
+    id: "confirmation"
+    attributes:
+      label: "Before submitting"
+      options:
+        - label: "I have checked existing issues."
+          required: true
+        - label: "I have removed sensitive information from everything I am sharing."
+          required: true
