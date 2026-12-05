@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_entry_oauth2_flow
 from homeassistant.helpers.config_entry_oauth2_flow import (
-    AbstractOAuth2Implementation,
     OAuth2Session,
 )
+
+
+if TYPE_CHECKING:
+    from homeassistant.helpers.config_entry_oauth2_flow import (
+        AbstractOAuth2BaseImplementation,
+    )
 
 
 async def async_get_implementation(
     hass: HomeAssistant,
     entry: ConfigEntry,
-) -> AbstractOAuth2Implementation:
+) -> AbstractOAuth2BaseImplementation:
     """Return the OAuth implementation for this config entry."""
     return await config_entry_oauth2_flow.async_get_config_entry_implementation(
         hass,
