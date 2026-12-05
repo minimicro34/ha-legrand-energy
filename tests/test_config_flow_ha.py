@@ -8,13 +8,11 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.legrand_energy.config_flow import LegrandEnergyConfigFlow
 from custom_components.legrand_energy.const import DOMAIN
 from custom_components.legrand_energy.services.private import PrivateSession
-
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 
 @pytest.mark.asyncio
