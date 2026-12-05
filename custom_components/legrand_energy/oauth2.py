@@ -7,10 +7,7 @@ from typing import TYPE_CHECKING
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_entry_oauth2_flow
-from homeassistant.helpers.config_entry_oauth2_flow import (
-    OAuth2Session,
-)
-
+from homeassistant.helpers.config_entry_oauth2_flow import OAuth2Session
 
 if TYPE_CHECKING:
     from homeassistant.helpers.config_entry_oauth2_flow import (
