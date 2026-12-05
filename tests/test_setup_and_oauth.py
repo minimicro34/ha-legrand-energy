@@ -8,7 +8,7 @@ import aiohttp
 import pytest
 from homeassistant import config_entries
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.legrand_energy import async_setup_entry, async_unload_entry
 from custom_components.legrand_energy.application_credentials import (
@@ -29,8 +29,6 @@ from custom_components.legrand_energy.oauth2 import (
     async_get_implementation,
     async_get_session,
 )
-
-pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 
 def _entry(data=None, options=None) -> MockConfigEntry:

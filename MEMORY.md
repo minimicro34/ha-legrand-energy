@@ -141,3 +141,12 @@ A power-threshold notification in Home + Control is a possible research lead, no
 Preserve the existing signed release workflow, GPG signing and release-note conventions.
 
 Wait for all applicable pull request checks before merging.
+
+## Home Assistant compatibility baseline (2026-12-05)
+
+Official pytest-homeassistant on Python 3.14; HA 2026.11.3 and 2026.12.0
+compatibility jobs passed. Normal CI: 241 tests, 93% coverage (minimum 80%).
+Next beta NOT TESTED. Weekly matrix Thursday 06:30 UTC, manual and applicable PR runs.
+DeviceInfo tests use attributes and compare unset fields with the default
+DeviceInfo instance. OAuth typing follows the HA 2026.12 base implementation
+without changing authentication behavior. External warnings remain visible.

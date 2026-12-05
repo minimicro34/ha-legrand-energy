@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.helpers.device_registry import DeviceInfo
 
 from custom_components.legrand_energy.binary_sensor import (
     LegrandBinarySensor,
@@ -104,10 +105,10 @@ def test_entity_device_info_and_availability(hass) -> None:
         main = LegrandEntity(coordinator, "main")
         child = LegrandEntity(coordinator, "main#0")
 
-    assert main.device_info["model"] == "EcoMeter"
-    assert "via_device_id" not in main.device_info
-    assert child.device_info["model"] == "EcoMeter Circuit"
-    assert child.device_info["via_device_id"] == "parent-device-id"
+    assert main.device_info.model == "EcoMeter"
+    assert main.device_info.via_device_id is DeviceInfo().via_device_id
+    assert child.device_info.model == "EcoMeter Circuit"
+    assert child.device_info.via_device_id == "parent-device-id"
     assert child.module == modules["main#0"]
     assert child.available is True
 
@@ -227,7 +228,7 @@ async def test_sensor_setup_and_values(hass) -> None:
     assert global_sensor.available is True
     assert module_sensor.native_value == 1.1
     assert module_sensor.available is True
-    assert "via_device_id" not in module_sensor.device_info
+    assert module_sensor.device_info.via_device_id is DeviceInfo().via_device_id
 
     coordinator.data = LegrandEnergyData(
         modules={"main": main, "main#0": circuit},
@@ -266,8 +267,8 @@ def test_child_entity_without_registered_parent_does_not_fail(hass) -> None:
         return_value=registry,
     ):
         child = LegrandEntity(coordinator, "main#0")
-    assert "via_device_id" not in child.device_info
-    assert child.device_info["identifiers"] == {("legrand_energy", "main#0")}
+    assert child.device_info.via_device_id is DeviceInfo().via_device_id
+    assert child.device_info.identifiers == {("legrand_energy", "main#0")}
 
 
 @dataclass
