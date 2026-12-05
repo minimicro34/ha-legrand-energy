@@ -20,6 +20,16 @@ python -m pip install -r requirements_dev.txt
 
 ---
 
+## Home Assistant compatibility
+
+Use Python 3.14 and Node.js 24, matching CI. Development requirements use the
+official `pytest-homeassistant` plugin. For a specific HA release, install
+matching versions of Home Assistant and the plugin in an isolated environment.
+The independent compatibility workflow tests the previous monthly stable,
+current stable and next beta when available, Thursdays at 06:30 UTC, manually
+and on applicable pull requests. It reports exact versions and warnings.
+NOT TESTED is not a successful test. Normal CI and the 80% coverage gate remain.
+
 ## Development workflow
 
 Create a dedicated branch for your changes:
