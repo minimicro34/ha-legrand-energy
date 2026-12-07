@@ -6,7 +6,7 @@ The format is based on Keep a Changelog.
 
 ---
 
-## [1.3.8-beta1] - 2026-12-07
+## [1.3.8] - 2026-12-07
 
 ### Fixed
 
