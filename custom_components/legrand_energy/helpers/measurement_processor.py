@@ -17,7 +17,7 @@ from .energy_series import EnergyPoint
 from .projections import project_today
 
 SECONDS_PER_DAY = 24 * 60 * 60
-MAX_AVERAGE_POWER_AGE_SECONDS = 60 * 60
+MAX_AVERAGE_POWER_AGE_SECONDS = 90 * 60
 
 
 class MeasurementProcessor:
@@ -126,7 +126,7 @@ class MeasurementProcessor:
     def latest_average_power_point(
         cls, points: list[EnergyPoint], *, now: datetime | None
     ) -> EnergyPoint | None:
-        """Find the most recent valid interval within the one-hour grace period."""
+        """Find the most recent valid interval within the 90-minute grace period."""
         if now is None:
             return None
         for point in sorted(points, key=lambda item: item.timestamp, reverse=True):
@@ -143,7 +143,7 @@ class MeasurementProcessor:
     def latest_average_power(
         cls, points: list[EnergyPoint], *, now: datetime | None
     ) -> float | None:
-        """Return the latest valid interval average within one hour."""
+        """Return the latest valid interval average within 90 minutes."""
         point = cls.latest_average_power_point(points, now=now)
         return cls.average_power_for_point(point) if point is not None else None
 
