@@ -18,7 +18,7 @@ The format is based on Keep a Changelog.
 
 ### Contributors
 
-- Thanks to [@wallearnaud62-arch](https://github.com/wallearnaud62-arch) for reporting [#27](https://github.com/minimicro34/ha-legrand-energy/issues/27) and sharing history graphs and measurement freshness attributes that prompted the investigation.
+- Thanks to @wallearnaud62-arch for reporting [#27](https://github.com/minimicro34/ha-legrand-energy/issues/27) and sharing history graphs and measurement freshness attributes that prompted the investigation.
 
 ---
 
