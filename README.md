@@ -383,6 +383,8 @@ To improve reliability, historical measurements are cached in memory and refresh
 
 The integration preserves the last successfully retrieved values while waiting for the private API to recover, avoiding unnecessary entity unavailability and significantly reducing unnecessary calls to the Netatmo private endpoints.
 
+Average power retains the original measurement timestamp and is marked old after 30 minutes. Valid interval averages can remain available for up to 90 minutes to accommodate delayed publication; older readings become unavailable. This is not instantaneous power.
+
 Electricity contract information is cached for one hour. If a private API request fails (including HTTP 5xx or network errors), the integration retains the last valid contract and retries after 5, 15, 30, then 60 minutes (capped at 60 minutes). A successful refresh restores the normal hourly schedule. Authentication and rate-limit errors continue to use their existing handling.
 
 ---

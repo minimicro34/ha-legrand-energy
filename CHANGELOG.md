@@ -6,6 +6,22 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.8-beta1] - 2026-12-07
+
+### Fixed
+
+- Extend the maximum age of interval-average power from 60 to 90 minutes to reduce synchronized availability gaps during delayed measurement publication ([#27](https://github.com/minimicro34/ha-legrand-energy/issues/27)). Preserve the original source timestamp and existing freshness thresholds; readings older than 90 minutes remain unavailable. No additional API calls are introduced.
+
+### Tests
+
+- Cover delayed interval readings and cached power beyond 60 minutes, the 90-minute expiry boundary, and preservation of original timestamps and energy totals.
+
+### Contributors
+
+- Thanks to @wallearnaud62-arch for reporting [#27](https://github.com/minimicro34/ha-legrand-energy/issues/27) and sharing history graphs and measurement freshness attributes that prompted the investigation.
+
+---
+
 ## [1.3.7] - 2026-11-30
 
 ### Added

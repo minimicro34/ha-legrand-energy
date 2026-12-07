@@ -351,14 +351,17 @@ def test_cached_result_without_previous_data() -> None:
         (600, 250.0),
         (3599, 250.0),
         (3600, 250.0),
-        (3601, None),
+        (3601, 250.0),
+        (4680, 250.0),
+        (5400, 250.0),
+        (5401, None),
         (-1, None),
     ],
 )
 def test_retain_recent_average_respects_original_timestamp(
     age_seconds: int, expected_power: float | None
 ) -> None:
-    """Keep cached power through one hour, without refreshing its timestamp."""
+    """Keep cached power through 90 minutes, without refreshing its timestamp."""
     now = datetime(2026, 11, 4, 12, tzinfo=UTC)
     timestamp = now - timedelta(seconds=age_seconds)
     previous = LegrandMeasurements(
@@ -407,7 +410,7 @@ def test_cached_result_preserves_recent_circuit_and_total(
     """Keep recent cached averages for both total and individual circuits."""
     now = datetime(2026, 11, 4, 12, tzinfo=UTC)
     monkeypatch.setattr(service_module.dt_util, "now", lambda: now)
-    timestamp = now - timedelta(minutes=25)
+    timestamp = now - timedelta(minutes=78)
     previous_measurements = LegrandMeasurements(
         average_power=320.0,
         average_power_timestamp=timestamp,
