@@ -106,7 +106,7 @@ Recorder investigation on 2026-12-07 (Europe/Paris) confirmed synchronized EcoMe
 
 First production validation on 2026-12-08: both sensors remained available across midnight. EcoMeter retained 870 W with source timestamp 2026-12-07 23:27:30 CET until 00:36:34 CET, when a new 1113.6 W measurement arrived (source 00:27:30 CET). The old reading reached 68.6 minutes without becoming unavailable. This avoided approximately nine minutes of missing history under the previous threshold.
 
-Regression tests cover retention at 78 and 90 minutes and expiration beyond 90 minutes. Existing Recorder gaps are not repaired retroactively. Monitor the next 24–48 hours. Issue #27 remains open for publication latency and instantaneous power research; thanks to @wallearnaud62-arch for the report and diagnostic observations.
+Regression tests cover retention at 78 and 90 minutes and expiration beyond 90 minutes. Existing Recorder gaps are not repaired retroactively. Longer-term validation of the 90-minute retention threshold and cloud publication latency remains an open investigation. Issue #27 remains open for publication latency and instantaneous power research; thanks to @wallearnaud62-arch for the report and diagnostic observations.
 
 ## Multiple homes
 
@@ -142,26 +142,10 @@ The maintainer previously found webhook references for NLG but not NLE. This obs
 
 A power-threshold notification in Home + Control is a possible research lead, not evidence that instantaneous power is available through the API.
 
-## Validation and release continuity
-
-`make check` includes Python coverage and JavaScript regression tests.
-
-Preserve the existing signed release workflow, GPG signing and release-note conventions.
-
-Wait for all applicable pull request checks before merging.
-
 ## Home Assistant compatibility
 
-Use the official `pytest-homeassistant` plugin with Python 3.14.
 DeviceInfo tests use attributes and compare unset fields with the default
 DeviceInfo instance. OAuth typing follows the HA 2026.12 base implementation
-without changing authentication behavior. External warnings remain visible.
-Normal CI minimum coverage: 80%.
+without changing authentication behavior. External dependency warnings have been observed; consult current logs for their status.
 
-## Automated compatibility reporting
-
-Daily compatibility discovery runs at 06:30 UTC for Stable, Previous, Beta, a fixed Minimum and conditional Baseline. The supported minimum is Home Assistant 2026.11.0, validated by the Minimum channel; this is a support policy, not proof that earlier versions are incompatible. Scheduled tests are conditional on available matching environments and previous successful tests for the current commit. Manual and applicable PR runs remain supported.
-
-The automated [COMPATIBILITY.md](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) history on the dedicated branch records tested commits, HA/plugin versions, statuses and available JUnit counts. Distinguish PASSED, FAILED, NOT TESTED and SKIPPED. Compatibility reports include non-blocking Python line coverage of the integration. Compare equivalent test suites on the same commit across HA versions. Normal CI coverage thresholds remain authoritative. Consult the corresponding CI runs for current results and coverage; do not duplicate changing figures here.
-
-Maintain this file manually for technical decisions, implementation constraints and hardware validation. Monitoring remains read-only.
+For permanent validation, support and release rules, see AGENTS.md and CONTRIBUTING.md. Consult the generated [COMPATIBILITY.md](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) for automated results rather than recording changing CI metrics here.
