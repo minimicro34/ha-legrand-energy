@@ -25,10 +25,7 @@ python -m pip install -r requirements_dev.txt
 Use Python 3.14 and Node.js 24, matching CI. Development requirements use the
 official `pytest-homeassistant` plugin. For a specific HA release, install
 matching versions of Home Assistant and the plugin in an isolated environment.
-The independent compatibility workflow tests the previous monthly stable,
-current stable and next beta when available, Thursdays at 06:30 UTC, manually
-and on applicable pull requests. It reports exact versions and warnings.
-NOT TESTED is not a successful test. Normal CI and the 80% coverage gate remain.
+The independent compatibility workflow runs daily at 06:30 UTC, manually and on applicable pull requests, testing Stable, Previous, Beta and Baseline when matching environments are available. Scheduled tests may be skipped if the same environment and commit have already passed. See the [generated compatibility report](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) for tested commits, exact versions, statuses, test counts and informative coverage. NOT TESTED and SKIPPED are not new successful validations. Normal CI and the 80% coverage gate remain authoritative.
 
 ## Development workflow
 
