@@ -42,6 +42,7 @@ It automatically discovers your electrical, water and gas circuits and provides 
 - [Known limitations](#known-limitations)
 - [Supported devices](#supported-devices)
 - [Compatibility](#compatibility)
+  - [Home Assistant compatibility testing](#home-assistant-compatibility-testing)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Configuration](#configuration)
