@@ -139,6 +139,10 @@ Support for additional Legrand energy devices may be added in future releases.
 | Water | ✅ |
 | Gas | ✅ |
 
+### Home Assistant compatibility testing
+
+Automated compatibility checks run daily against available Home Assistant environments. See the [Home Assistant compatibility report](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) for tested commits, versions, results, test counts and coverage. Automated results do not replace real-hardware validation.
+
 ---
 
 ## Requirements
