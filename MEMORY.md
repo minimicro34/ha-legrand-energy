@@ -2,7 +2,7 @@
 
 This document records implementation constraints, API observations and unresolved technical questions.
 
-Baseline: integration version 1.3.7, reviewed on 2026-12-05.
+Baseline: integration version 1.3.8, reviewed on 2026-12-08.
 
 ## Architecture
 
@@ -100,6 +100,16 @@ Do not display yesterday's consumption as today's consumption.
 
 Preserve electricity, water and gas units and aggregation semantics independently.
 
+## Average power availability — issue #27
+
+Stable v1.3.8 extends MAX_AVERAGE_POWER_AGE_SECONDS from 60 to 90 minutes in helpers/measurement_processor.py, including cached measurement retention. Original source timestamps are preserved; freshness remains fresh through 10 minutes, delayed through 30 minutes, and old thereafter until expiry. No additional API calls. Readings older than 90 minutes remain unavailable.
+
+Recorder investigation on 2026-12-07 (Europe/Paris) confirmed synchronized EcoMeter and heating circuit availability gaps at approximately 00:27, 01:27, 06:57, 15:57 and 18:27. All five investigated gaps began when source measurements exceeded 60 minutes and ended 10–18 minutes later. The underlying cloud publication delay is not yet fully explained. Native energy history remained complete in the evening comparison (42 half-hour periods, 22.544 kWh, zero rounded chart discrepancy).
+
+First production validation on 2026-12-08: both sensors remained available across midnight. EcoMeter retained 870 W with source timestamp 2026-12-07 23:27:30 CET until 00:36:34 CET, when a new 1113.6 W measurement arrived (source 00:27:30 CET). The old reading reached 68.6 minutes without becoming unavailable. This avoided approximately nine minutes of missing history under the previous threshold.
+
+Regression tests cover retention at 78 and 90 minutes and expiration beyond 90 minutes. Existing Recorder gaps are not repaired retroactively. Monitor the next 24–48 hours. Issue #27 remains open for publication latency and instantaneous power research; thanks to @wallearnaud62-arch for the report and diagnostic observations.
+
 ## Multiple homes
 
 Version 1.3.7 introduced independent discovery and processing of homes containing EcoMeters.
@@ -146,7 +156,7 @@ Wait for all applicable pull request checks before merging.
 
 Official pytest-homeassistant on Python 3.14; HA 2026.11.3 and 2026.12.0
 compatibility jobs passed. Normal CI: 241 tests, 93% coverage (minimum 80%).
-Next beta NOT TESTED. Weekly matrix Thursday 06:30 UTC, manual and applicable PR runs.
+Next beta NOT TESTED. Compatibility scheduling updated 2026-12-07: daily at 06:30 UTC, with a full matrix every Thursday. Other days are conditional on stable HA and matching pytest plugin availability and absence of a successful test for the current commit. Distinguish passed, failed, NOT TESTED and intentionally skipped runs. Manual and applicable PR runs remain supported. HA Core 2026.12.1 is the new local monitoring baseline; compatibility CI results for this version must be verified separately.
 DeviceInfo tests use attributes and compare unset fields with the default
 DeviceInfo instance. OAuth typing follows the HA 2026.12 base implementation
 without changing authentication behavior. External warnings remain visible.
