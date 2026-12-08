@@ -152,15 +152,18 @@ Preserve the existing signed release workflow, GPG signing and release-note conv
 
 Wait for all applicable pull request checks before merging.
 
-## Home Assistant compatibility baseline (2026-12-05)
+## Home Assistant compatibility
 
-Official pytest-homeassistant on Python 3.14; HA 2026.11.3 and 2026.12.0
-compatibility jobs passed. Normal CI: 241 tests, 93% coverage (minimum 80%).
-Next beta NOT TESTED. Compatibility scheduling updated 2026-12-07: daily at 06:30 UTC, with a full matrix every Thursday. Other days are conditional on stable HA and matching pytest plugin availability and absence of a successful test for the current commit. Distinguish passed, failed, NOT TESTED and intentionally skipped runs. Manual and applicable PR runs remain supported. HA Core 2026.12.1 is the new local monitoring baseline; compatibility CI results for this version must be verified separately.
+Use the official `pytest-homeassistant` plugin with Python 3.14.
 DeviceInfo tests use attributes and compare unset fields with the default
 DeviceInfo instance. OAuth typing follows the HA 2026.12 base implementation
 without changing authentication behavior. External warnings remain visible.
+Normal CI minimum coverage: 80%.
 
 ## Automated compatibility reporting
 
-Daily compatibility discovery runs at 06:30 UTC, with a full matrix every Thursday and conditional testing on other days. The automated [COMPATIBILITY.md](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) history is published on a dedicated branch after scheduled or manual default-branch runs. It records tested commit, HA/plugin versions, status and available JUnit counts; previous results are retained. Coverage remains in normal CI, not the compatibility matrix. Historical compatibility figures in this memory are snapshots, not live results. Keep this file for technical decisions and hardware validation. Monitoring remains read-only.
+Daily compatibility discovery runs at 06:30 UTC for Stable, Previous, Beta and Baseline, without special treatment on Thursdays. Scheduled tests are conditional on available matching environments and previous successful tests for the current commit. Manual and applicable PR runs remain supported.
+
+The automated [COMPATIBILITY.md](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) history on the dedicated branch records tested commits, HA/plugin versions, statuses and available JUnit counts. Distinguish PASSED, FAILED, NOT TESTED and SKIPPED. Coverage remains in normal CI, not the compatibility matrix. Consult the corresponding CI runs for current results and coverage; do not duplicate changing figures here.
+
+Maintain this file manually for technical decisions, implementation constraints and hardware validation. Monitoring remains read-only.
