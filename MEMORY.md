@@ -2,8 +2,6 @@
 
 This document records implementation constraints, API observations and unresolved technical questions.
 
-Baseline: integration version 1.3.8, reviewed on 2026-12-08.
-
 ## Architecture
 
 - `api.py`: OAuth-authenticated API client and topology discovery.
