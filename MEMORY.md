@@ -160,3 +160,7 @@ Next beta NOT TESTED. Compatibility scheduling updated 2026-12-07: daily at 06:3
 DeviceInfo tests use attributes and compare unset fields with the default
 DeviceInfo instance. OAuth typing follows the HA 2026.12 base implementation
 without changing authentication behavior. External warnings remain visible.
+
+## Automated compatibility reporting
+
+Daily compatibility discovery runs at 06:30 UTC, with a full matrix every Thursday and conditional testing on other days. The automated [COMPATIBILITY.md](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) history is published on a dedicated branch after scheduled or manual default-branch runs. It records tested commit, HA/plugin versions, status and available JUnit counts; previous results are retained. Coverage remains in normal CI, not the compatibility matrix. Historical compatibility figures in this memory are snapshots, not live results. Keep this file for technical decisions and hardware validation. Monitoring remains read-only.
