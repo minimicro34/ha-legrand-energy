@@ -22,7 +22,7 @@ from .api import (
 )
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
 from .contract_service import ContractService
-from .helpers.measurement_diagnostics import numeric_row, status_structure
+from .helpers.measurement_diagnostics import numeric_row, status_structure, tic_status
 from .helpers.measurement_processor import MeasurementProcessor
 from .measurement_service import MeasurementService
 from .models import (
@@ -107,14 +107,17 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
 
         for index, home_id in enumerate(sorted(home_ids), start=1):
             _LOGGER.info("Legrand homestatus diagnostic: home=%d", index)
-            await self._async_debug_home_status(home_id)
+            await self._async_debug_home_status(home_id, home_index=index)
 
-    async def _async_debug_home_status(self, home_id: str) -> None:
+    async def _async_debug_home_status(self, home_id: str, *, home_index: int) -> None:
         """Probe one home without exposing its identifier."""
         assert self.private_api is not None
         payload = await self.private_api.homestatus(home_id)
         _LOGGER.warning(
             "Legrand Energy homestatus structure: %s", status_structure(payload)
+        )
+        _LOGGER.warning(
+            "Legrand Energy TIC probe: home=%d meters=%s", home_index, tic_status(payload)
         )
 
     async def async_debug_history(self, start: datetime, end: datetime) -> None:
