@@ -44,3 +44,38 @@ def numeric_row(row: object) -> list[float | None]:
         else None
         for value in row[:7]
     ]
+
+
+def tic_status(payload: object) -> list[dict[str, int | bool | None]]:
+    """Extract only explicitly allowed TIC fields for physical EcoMeters."""
+    if not isinstance(payload, dict):
+        return []
+    body = payload.get("body")
+    if not isinstance(body, dict):
+        return []
+    home = body.get("home")
+    if not isinstance(home, dict):
+        return []
+    modules = home.get("modules")
+    if not isinstance(modules, list):
+        return []
+    result: list[dict[str, int | bool | None]] = []
+    for module in modules:
+        if (
+            not isinstance(module, dict)
+            or module.get("type") != "NLE"
+            or module.get("bridge")
+        ):
+            continue
+        state = module.get("tic_link_state")
+        version = module.get("tic_version")
+        timestamp = module.get("timestamp")
+        result.append(
+            {
+                "meter": len(result) + 1,
+                "tic_link_state": state if isinstance(state, bool) else None,
+                "tic_version": version if type(version) is int else None,
+                "timestamp": timestamp if type(timestamp) is int else None,
+            }
+        )
+    return result
