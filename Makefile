@@ -9,7 +9,7 @@ help:
 	@echo "  lint          Run Ruff lint"
 	@echo "  typecheck     Run mypy"
 	@echo "  test          Run pytest"
-	@echo "  coverage      Run pytest with an 80% coverage floor"
+	@echo "  coverage      Run pytest with a 90% coverage floor"
 	@echo "  card-test     Run Node.js Lovelace card tests"
 	@echo "  check         Run the complete CI locally"
 	@echo "  clean         Remove Python cache files"
@@ -33,7 +33,7 @@ test:
 	$(PYTHON) -m pytest -q
 
 coverage:
-	$(PYTHON) -m pytest -q --cov=custom_components/legrand_energy --cov-report=term-missing --cov-fail-under=80
+	$(PYTHON) -m pytest -q --cov=custom_components/legrand_energy --cov-report=term-missing --cov-fail-under=90
 
 card-test:
 	node --test tests/test_lovelace_card.mjs

@@ -65,7 +65,7 @@ make check
 
 This includes Python compilation, formatting verification, linting, type checking, pytest with coverage and JavaScript regression tests.
 
-The minimum Python coverage threshold is 80%. Prefer meaningful behavioral coverage over artificial tests.
+The minimum Python coverage threshold is 90%. Prefer meaningful behavioral coverage over artificial tests.
 
 Distinguish automated tests, maintainer observations and community hardware validation.
 
