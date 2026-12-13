@@ -761,9 +761,7 @@ async def test_homestatus_rejects_mismatched_response_home(hass, caplog) -> None
     coordinator = _coordinator(hass)
     coordinator.api.get_first_home_id.return_value = "home-1"
     coordinator.private_api.homestatus = AsyncMock(
-        return_value={
-            "body": {"home": {"id": "secret-other-home", "modules": []}}
-        }
+        return_value={"body": {"home": {"id": "secret-other-home", "modules": []}}}
     )
 
     await coordinator.async_debug_homestatus()
