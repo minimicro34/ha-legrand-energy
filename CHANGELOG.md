@@ -6,6 +6,21 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.9-beta1] - 2026-12-13
+
+### Added
+
+- On-demand sanitized Home + Control status structure and historical electricity interval diagnostics for a single EcoMeter.
+- Preserve native measurement rows, missing values and interval durations for investigating total/circuit discrepancies and catch-up readings.
+
+### Tests
+
+- Cover diagnostic redaction, bounded historical requests and unchanged coordinator data.
+
+No changes to routine polling, sensor calculations or the bundled card.
+
+---
+
 ## [1.3.8] - 2026-12-07
 
 ### Fixed
