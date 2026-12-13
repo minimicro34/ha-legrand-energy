@@ -117,7 +117,9 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             "Legrand Energy homestatus structure: %s", status_structure(payload)
         )
         _LOGGER.warning(
-            "Legrand Energy TIC probe: home=%d meters=%s", home_index, tic_status(payload)
+            "Legrand Energy TIC probe: home=%d meters=%s",
+            home_index,
+            tic_status(payload),
         )
 
     async def async_debug_history(self, start: datetime, end: datetime) -> None:
