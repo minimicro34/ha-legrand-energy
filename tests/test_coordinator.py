@@ -23,6 +23,7 @@ from custom_components.legrand_energy.models import (
 from custom_components.legrand_energy.models.contract import Contract
 from custom_components.legrand_energy.private_api import (
     LegrandPrivateApiAuthenticationError,
+    LegrandPrivateApiError,
     LegrandPrivateApiRateLimitError,
 )
 from custom_components.legrand_energy.tariff_engine import TariffState
@@ -34,6 +35,8 @@ def _coordinator(hass, *, private: bool = True) -> LegrandEnergyCoordinator:
     entry.domain = "legrand_energy"
     entry.title = "Legrand EcoMeter"
     api = MagicMock()
+    api.homestatus = AsyncMock(return_value={})
+    api.get_first_home_id.return_value = None
     private_api = MagicMock() if private else None
     return LegrandEnergyCoordinator(hass, entry, api, private_api)
 
@@ -174,6 +177,7 @@ async def test_homestatus_diagnostic_without_private_api(hass, caplog) -> None:
     coordinator = _coordinator(hass, private=False)
     await coordinator.async_debug_homestatus()
     assert "Private Home + Control API is unavailable" in caplog.text
+    coordinator.api.homestatus.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -184,6 +188,7 @@ async def test_homestatus_diagnostic_without_home(hass, caplog) -> None:
     await coordinator.async_debug_homestatus()
     coordinator.private_api.homestatus.assert_not_awaited()
     assert "no home found" in caplog.text
+    coordinator.api.homestatus.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -686,3 +691,89 @@ async def test_history_diagnostic_batches_all_six_electric_channels(
     assert "foreign#5" not in caplog.text
     assert "meter#4" not in caplog.text
     assert caplog.text.count("Legrand history probe:") == 1
+
+
+@pytest.mark.asyncio
+async def test_homestatus_compares_oauth_and_private(hass, caplog) -> None:
+    coordinator = _coordinator(hass)
+    coordinator.api.get_first_home_id.return_value = "secret-home"
+    private_payload = {
+        "body": {
+            "home": {
+                "id": "secret-home",
+                "modules": [{"type": "NLE", "tic_link_state": True}],
+            }
+        }
+    }
+    oauth_payload = {
+        "body": {
+            "home": {
+                "id": "secret-home",
+                "modules": [{"type": "NLE", "tic_link_state": False}],
+            }
+        }
+    }
+    coordinator.private_api.homestatus = AsyncMock(return_value=private_payload)
+    coordinator.api.homestatus.return_value = oauth_payload
+
+    await coordinator.async_debug_homestatus()
+
+    coordinator.private_api.homestatus.assert_awaited_once_with("secret-home")
+    coordinator.api.homestatus.assert_awaited_once_with("secret-home")
+    assert "source=private home=1 meters=" in caplog.text
+    assert "source=oauth home=1 meters=" in caplog.text
+    assert "'tic_link_state': True" in caplog.text
+    assert "'tic_link_state': False" in caplog.text
+    assert "secret-home" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failing_source", ["oauth", "private"])
+async def test_homestatus_probe_failure_is_isolated(
+    hass, caplog, failing_source
+) -> None:
+    coordinator = _coordinator(hass)
+    coordinator.api.get_first_home_id.return_value = "home-1"
+    coordinator.private_api.homestatus = AsyncMock(return_value={})
+    if failing_source == "oauth":
+        coordinator.api.homestatus.side_effect = LegrandEnergyApiError("secret-error")
+        successful_source = "private"
+        failed_source = "OAuth"
+    else:
+        coordinator.private_api.homestatus.side_effect = LegrandPrivateApiError(
+            "secret-error"
+        )
+        successful_source = "oauth"
+        failed_source = "private"
+
+    await coordinator.async_debug_homestatus()
+
+    assert f"homestatus {failed_source} probe failed" in caplog.text
+    assert f"source={successful_source} home=1 meters=" in caplog.text
+    assert "secret-error" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_homestatus_oauth_without_private_session(hass, caplog) -> None:
+    coordinator = _coordinator(hass, private=False)
+    coordinator.api.get_first_home_id.return_value = "home-1"
+
+    await coordinator.async_debug_homestatus()
+
+    coordinator.api.homestatus.assert_awaited_once_with("home-1")
+    assert "source=oauth home=1 meters=" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_homestatus_rejects_mismatched_response_home(hass, caplog) -> None:
+    coordinator = _coordinator(hass, private=False)
+    coordinator.api.get_first_home_id.return_value = "home-1"
+    coordinator.api.homestatus.return_value = {
+        "body": {"home": {"id": "secret-other-home", "modules": []}}
+    }
+
+    await coordinator.async_debug_homestatus()
+
+    assert "response home mismatch: source=oauth home=1" in caplog.text
+    assert "secret-other-home" not in caplog.text
+    assert "source=oauth home=1 meters=" not in caplog.text

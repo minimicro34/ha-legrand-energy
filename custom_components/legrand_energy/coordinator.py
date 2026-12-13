@@ -37,6 +37,7 @@ from .module_service import ModuleService
 from .private_api import (
     LegrandPrivateApi,
     LegrandPrivateApiAuthenticationError,
+    LegrandPrivateApiError,
     LegrandPrivateApiRateLimitError,
 )
 from .tariff_engine import TariffEngine, TariffState
@@ -91,10 +92,9 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         return self._home_services[home_id]
 
     async def async_debug_homestatus(self) -> None:
-        """Log a sanitized summary of the private Home + Control status."""
+        """Compare on-demand private and OAuth-authenticated status responses."""
         if self.private_api is None:
             _LOGGER.warning("Private Home + Control API is unavailable")
-            return
 
         home_ids = list(self.data.homes) if self.data else []
         if not home_ids:
@@ -107,17 +107,52 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
 
         for index, home_id in enumerate(sorted(home_ids), start=1):
             _LOGGER.info("Legrand homestatus diagnostic: home=%d", index)
-            await self._async_debug_home_status(home_id, home_index=index)
+            if self.private_api is not None:
+                try:
+                    payload = await self.private_api.homestatus(home_id)
+                except LegrandPrivateApiError as err:
+                    _LOGGER.warning(
+                        "Legrand homestatus private probe failed: home=%d error=%s",
+                        index,
+                        type(err).__name__,
+                    )
+                else:
+                    self._log_home_status(payload, home_id, index, "private")
 
-    async def _async_debug_home_status(self, home_id: str, *, home_index: int) -> None:
-        """Probe one home without exposing its identifier."""
-        assert self.private_api is not None
-        payload = await self.private_api.homestatus(home_id)
+            try:
+                payload = await self.api.homestatus(home_id)
+            except LegrandEnergyApiError as err:
+                _LOGGER.warning(
+                    "Legrand homestatus OAuth probe failed: home=%d error=%s",
+                    index,
+                    type(err).__name__,
+                )
+            else:
+                self._log_home_status(payload, home_id, index, "oauth")
+
+    @staticmethod
+    def _log_home_status(
+        payload: dict[str, Any], home_id: str, home_index: int, source: str
+    ) -> None:
+        """Log bounded diagnostic fields without disclosing home identifiers."""
+        body = payload.get("body")
+        home = body.get("home") if isinstance(body, dict) else None
+        if isinstance(home, dict) and home.get("id") not in (None, home_id):
+            _LOGGER.warning(
+                "Legrand homestatus response home mismatch: source=%s home=%d",
+                source,
+                home_index,
+            )
+            return
         _LOGGER.warning(
-            "Legrand Energy homestatus structure: %s", status_structure(payload)
+            "Legrand Energy homestatus structure: source=%s home=%d fields=%s",
+            source,
+            home_index,
+            status_structure(payload),
         )
         _LOGGER.warning(
-            "Legrand Energy TIC probe: home=%d meters=%s",
+            "Legrand Energy TIC probe: source=%s home=%d meters=%s",
+            source,
             home_index,
             tic_status(payload),
         )
