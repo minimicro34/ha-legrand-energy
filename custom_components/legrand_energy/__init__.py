@@ -237,7 +237,6 @@ async def async_setup_entry(
     return True
 
 
-
 def _async_register_history_service(
     hass: HomeAssistant, coordinator: LegrandEnergyCoordinator
 ) -> None:
@@ -259,7 +258,6 @@ def _async_register_history_service(
             raise ServiceValidationError(str(err)) from err
 
     hass.services.async_register(DOMAIN, "debug_history", debug_history)
-
 
 
 async def async_unload_entry(
