@@ -53,9 +53,7 @@ async def test_history_action_rejects_invalid_dates(hass, data) -> None:
     _async_register_history_service(hass, coordinator)
 
     with pytest.raises(ServiceValidationError, match="Invalid diagnostic dates"):
-        await hass.services.async_call(
-            DOMAIN, "debug_history", data, blocking=True
-        )
+        await hass.services.async_call(DOMAIN, "debug_history", data, blocking=True)
 
     coordinator.async_debug_history.assert_not_awaited()
 
