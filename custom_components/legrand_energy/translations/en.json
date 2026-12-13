@@ -118,7 +118,7 @@
   "issues": {
     "tic_link_lost": {
       "title": "EcoMeter TIC link unavailable",
-      "description": "The EcoMeter {meter} previously reported a working TIC link but now reports a sustained loss. Check the meter and Home + Control. If wiring needs attention, contact a qualified electrician. This repair clears automatically after two fresh connected readings."
+      "description": "The EcoMeter {meter} previously reported a working TIC link but now reports a loss. Check the meter and Home + Control. If wiring needs attention, contact a qualified electrician. This repair clears automatically after one fresh connected reading."
     }
   }
 }

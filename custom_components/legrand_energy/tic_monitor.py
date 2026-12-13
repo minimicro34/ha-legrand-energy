@@ -26,7 +26,6 @@ POLL_INTERVAL = timedelta(minutes=5)
 ERROR_INTERVAL = timedelta(minutes=15)
 RATE_LIMIT_INTERVAL = timedelta(hours=1)
 MAX_SAMPLE_AGE = timedelta(minutes=15)
-LOSS_DELAY = timedelta(minutes=10)
 
 
 @dataclass
@@ -36,15 +35,6 @@ class TicState:
     armed: bool = False
     active: bool = False
     last_timestamp: int | None = None
-    loss_since: datetime | None = None
-    loss_count: int = 0
-    recovery_count: int = 0
-
-    def interrupt(self) -> None:
-        """Do not count unknown or failed observations as a transition."""
-        self.loss_since = None
-        self.loss_count = 0
-        self.recovery_count = 0
 
     def observe(self, state: object, timestamp: object, now: datetime) -> bool | None:
         """Return True to open a repair, False to clear it, or None."""
@@ -53,36 +43,19 @@ class TicState:
             or type(timestamp) is not int
             or not -60 <= now.timestamp() - timestamp <= MAX_SAMPLE_AGE.total_seconds()
         ):
-            self.interrupt()
             return None
         if self.last_timestamp is not None and timestamp <= self.last_timestamp:
             return None
-        if (
-            self.last_timestamp is not None
-            and timestamp - self.last_timestamp > MAX_SAMPLE_AGE.total_seconds()
-        ):
-            self.interrupt()
         self.last_timestamp = timestamp
 
         if state:
             self.armed = True
-            self.loss_since = None
-            self.loss_count = 0
             if self.active:
-                self.recovery_count += 1
-                if self.recovery_count >= 2:
-                    self.active = False
-                    self.recovery_count = 0
-                    return False
+                self.active = False
+                return False
             return None
 
-        self.recovery_count = 0
-        if not self.armed or self.active:
-            return None
-        if self.loss_since is None:
-            self.loss_since = now
-        self.loss_count += 1
-        if self.loss_count >= 3 and now - self.loss_since >= LOSS_DELAY:
+        if self.armed and not self.active:
             self.active = True
             return True
         return None
@@ -104,11 +77,6 @@ class TicMonitor:
     def _issue_id(self, home_id: str, meter_id: str) -> str:
         digest = sha256(f"{home_id}:{meter_id}".encode()).hexdigest()[:24]
         return f"tic_link_{self._entry_id}_{digest}"
-
-    def _interrupt_home(self, home_id: str) -> None:
-        for (known_home, _), state in self._states.items():
-            if known_home == home_id:
-                state.interrupt()
 
     async def async_poll(self, home_id: str, modules: dict[str, LegrandModule]) -> None:
         """Observe known physical EcoMeters without changing measurement data."""
@@ -132,11 +100,8 @@ class TicMonitor:
         try:
             payload = await self._api.homestatus(home_id)
         except LegrandPrivateApiError as err:
-            self._interrupt_home(home_id)
             if isinstance(err, LegrandPrivateApiRateLimitError):
                 self._blocked_until = now + RATE_LIMIT_INTERVAL
-                for state in self._states.values():
-                    state.interrupt()
             else:
                 self._next_poll[home_id] = now + ERROR_INTERVAL
             _LOGGER.debug("TIC status unavailable: %s", type(err).__name__)
@@ -156,11 +121,9 @@ class TicMonitor:
         body = payload.get("body")
         home = body.get("home") if isinstance(body, dict) else None
         if not isinstance(home, dict) or home.get("id") != home_id:
-            self._interrupt_home(home_id)
             return
         items = home.get("modules")
         if not isinstance(items, list):
-            self._interrupt_home(home_id)
             return
 
         reported = {
@@ -196,7 +159,7 @@ class TicMonitor:
                     translation_key="tic_link_lost",
                     translation_placeholders={"meter": meters[meter_id].name},
                 )
-                _LOGGER.warning("EcoMeter TIC link reports a persistent loss")
+                _LOGGER.warning("EcoMeter TIC link reports a loss")
             elif transition is False:
                 ir.async_delete_issue(self._hass, DOMAIN, issue_id)
                 _LOGGER.info("EcoMeter TIC link reports recovery")

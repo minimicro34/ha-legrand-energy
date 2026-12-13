@@ -55,14 +55,14 @@ def fixture():
 def test_detect_real_catch_up_without_changing_energy():
     modules, points = fixture()
     now = START + timedelta(minutes=65)
-    assert catch_up_timestamp(
-        modules["meter#5"], modules, points, contract(), now
-    ) == point(2, 0).timestamp
+    result = catch_up_timestamp(modules["meter#5"], modules, points, contract(), now)
+    assert result == point(2, 0).timestamp
     assert points["meter#5"][-1].energy == 60052
     points["meter#5"].append(point(3, 507))
-    assert catch_up_timestamp(
+    result = catch_up_timestamp(
         modules["meter#5"], modules, points, contract(), now + timedelta(minutes=30)
-    ) is None
+    )
+    assert result is None
 
 
 @pytest.mark.parametrize(
@@ -88,22 +88,21 @@ def test_incomplete_or_plausible_evidence_does_not_suppress(case):
     elif case == "other_meter":
         modules["meter#0"].bridge = "other"
         modules["meter#1"].bridge = "other"
-    assert catch_up_timestamp(
+    result = catch_up_timestamp(
         modules["meter#5"],
         modules,
         points,
         selected_contract,
         START + timedelta(minutes=65),
-    ) is None
+    )
+    assert result is None
 
 
 def test_non_total_and_non_electric_modules_unaffected():
     modules, points = fixture()
     now = START + timedelta(minutes=65)
-    assert catch_up_timestamp(
-        modules["meter#0"], modules, points, contract(), now
-    ) is None
+    result = catch_up_timestamp(modules["meter#0"], modules, points, contract(), now)
+    assert result is None
     modules["meter#5"].fluid_type = FluidType.WATER
-    assert catch_up_timestamp(
-        modules["meter#5"], modules, points, contract(), now
-    ) is None
+    result = catch_up_timestamp(modules["meter#5"], modules, points, contract(), now)
+    assert result is None

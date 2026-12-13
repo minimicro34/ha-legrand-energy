@@ -33,47 +33,41 @@ def test_never_connected_tic_does_not_raise_issue(value):
     assert not state.active
 
 
-def test_loss_and_recovery_require_distinct_observations():
+def test_loss_and_recovery_use_first_fresh_observation():
     state = TicState()
     assert observe(state, True, 0) is None
-    assert observe(state, False, 5) is None
+    assert observe(state, False, 5) is True
+    assert state.active
     assert observe(state, False, 10) is None
-    assert observe(state, False, 15) is True
-    assert state.active
-    assert observe(state, False, 20) is None
-    assert observe(state, True, 25) is None
-    assert observe(state, True, 30) is False
+    assert observe(state, True, 15) is False
     assert not state.active
 
 
-def test_missing_or_stale_status_interrupts_confirmation():
+def test_missing_or_stale_status_never_changes_issue():
     state = TicState()
     observe(state, True, 0)
-    observe(state, False, 5)
-    assert observe(state, None, 10) is None
-    assert observe(state, False, 15) is None
-    assert observe(state, False, 20) is None
+    assert observe(state, None, 5) is None
     stale = int(START.timestamp())
-    assert state.observe(False, stale, START + timedelta(minutes=25)) is None
-    assert observe(state, False, 30) is None
-    assert observe(state, False, 35) is None
-    assert observe(state, False, 40) is True
-    assert observe(state, True, 45) is None
-    assert observe(state, None, 50) is None
+    assert state.observe(False, stale, START + timedelta(minutes=20)) is None
+    assert not state.active
+    assert observe(state, False, 25) is True
+    assert observe(state, None, 30) is None
+    assert state.observe(True, stale, START + timedelta(minutes=35)) is None
     assert state.active
-    assert observe(state, True, 55) is None
-    assert observe(state, True, 60) is False
+    assert observe(state, True, 40) is False
 
 
-def test_duplicate_timestamps_do_not_confirm_loss_or_recovery():
+def test_duplicate_timestamps_do_not_change_link_state():
     state = TicState()
     observe(state, True, 0)
-    observe(state, False, 5)
-    duplicate = int((START + timedelta(minutes=5)).timestamp())
-    for minutes in (10, 15, 20):
-        now = START + timedelta(minutes=minutes)
-        assert state.observe(False, duplicate, now) is None
+    duplicate = int(START.timestamp())
+    assert state.observe(False, duplicate, START + timedelta(minutes=5)) is None
     assert not state.active
+    assert observe(state, False, 10) is True
+    duplicate = int((START + timedelta(minutes=10)).timestamp())
+    assert state.observe(True, duplicate, START + timedelta(minutes=15)) is None
+    assert state.active
+    assert observe(state, True, 20) is False
 
 
 def payload(home_id, meter_id, value, now):
@@ -104,11 +98,11 @@ async def test_real_issue_registry_lifecycle(hass, monkeypatch):
         (0, False, False),
         (5, None, False),
         (10, True, False),
-        (15, False, False),
-        (20, False, False),
+        (15, False, True),
+        (20, False, True),
         (25, False, True),
         (30, None, True),
-        (35, True, True),
+        (35, True, False),
         (40, True, False),
     ):
         now = START + timedelta(minutes=minutes)

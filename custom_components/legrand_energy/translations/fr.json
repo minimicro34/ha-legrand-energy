@@ -119,7 +119,7 @@
   "issues": {
     "tic_link_lost": {
       "title": "Liaison TIC de l’EcoMeter indisponible",
-      "description": "L’EcoMeter {meter} signalait une liaison TIC fonctionnelle, mais indique désormais une perte persistante. Vérifiez le compteur et Home + Control. Si le câblage nécessite une intervention, faites appel à un électricien qualifié. Cette réparation disparaît automatiquement après deux relevés récents indiquant une liaison rétablie."
+      "description": "L’EcoMeter {meter} signalait une liaison TIC fonctionnelle, mais indique désormais une perte de liaison. Vérifiez le compteur et Home + Control. Si le câblage nécessite une intervention, faites appel à un électricien qualifié. Cette réparation disparaît automatiquement après un nouveau relevé valide indiquant une liaison rétablie."
     }
   }
 }

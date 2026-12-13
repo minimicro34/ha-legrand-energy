@@ -15,7 +15,7 @@ The format is based on Keep a Changelog.
 
 ### Added
 
-- Monitor the private TIC link at most every five minutes per home, with a native Home Assistant Repair after three fresh disconnected observations over at least ten minutes on a previously connected EcoMeter. Clear the repair after two distinct fresh connected observations.
+- Monitor the private TIC link at most every five minutes per home, with a native Home Assistant Repair at the first fresh disconnected observation on a previously connected EcoMeter. Clear the repair at the first fresh connected observation.
 
 ### Fixed
 
