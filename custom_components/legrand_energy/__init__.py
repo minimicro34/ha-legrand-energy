@@ -232,6 +232,17 @@ async def async_setup_entry(
         debug_tariff_fields,
     )
 
+    _async_register_history_service(hass, coordinator)
+
+    return True
+
+
+
+def _async_register_history_service(
+    hass: HomeAssistant, coordinator: LegrandEnergyCoordinator
+) -> None:
+    """Register the on-demand history diagnostic action."""
+
     async def debug_history(call: ServiceCall) -> None:
         """Run an explicit bounded historical measurement probe."""
         try:
@@ -249,7 +260,6 @@ async def async_setup_entry(
 
     hass.services.async_register(DOMAIN, "debug_history", debug_history)
 
-    return True
 
 
 async def async_unload_entry(
