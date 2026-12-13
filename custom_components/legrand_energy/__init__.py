@@ -22,6 +22,7 @@ from homeassistant.helpers.aiohttp_client import (
     async_create_clientsession,
     async_get_clientsession,
 )
+from homeassistant.util import dt as dt_util
 
 from .api import LegrandEnergyApi
 from .authentication import AuthenticationManager
@@ -234,18 +235,19 @@ async def async_setup_entry(
     async def debug_history(call: ServiceCall) -> None:
         """Run an explicit bounded historical measurement probe."""
         try:
-            await coordinator.async_debug_history(call.data["start"], call.data["end"])
+            data = vol.Schema(
+                {vol.Required("start"): cv.datetime, vol.Required("end"): cv.datetime}
+            )(dict(call.data))
+        except vol.Invalid as err:
+            raise ServiceValidationError("Invalid diagnostic dates") from err
+        try:
+            await coordinator.async_debug_history(
+                dt_util.as_utc(data["start"]), dt_util.as_utc(data["end"])
+            )
         except ValueError as err:
             raise ServiceValidationError(str(err)) from err
 
-    hass.services.async_register(
-        DOMAIN,
-        "debug_history",
-        debug_history,
-        schema=vol.Schema(
-            {vol.Required("start"): cv.datetime, vol.Required("end"): cv.datetime}
-        ),
-    )
+    hass.services.async_register(DOMAIN, "debug_history", debug_history)
 
     return True
 
