@@ -110,9 +110,7 @@ class TicMonitor:
             if known_home == home_id:
                 state.interrupt()
 
-    async def async_poll(
-        self, home_id: str, modules: dict[str, LegrandModule]
-    ) -> None:
+    async def async_poll(self, home_id: str, modules: dict[str, LegrandModule]) -> None:
         """Observe known physical EcoMeters without changing measurement data."""
         meters = {
             module.id: module
