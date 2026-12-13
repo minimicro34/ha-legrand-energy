@@ -634,7 +634,9 @@ async def test_history_diagnostic_without_home(hass) -> None:
 
 
 @pytest.mark.asyncio
-async def test_history_diagnostic_batches_all_six_electric_channels(hass, caplog) -> None:
+async def test_history_diagnostic_batches_all_six_electric_channels(
+    hass, caplog
+) -> None:
     coordinator = _coordinator(hass)
     modules = {
         f"meter#{i}": LegrandModule(
