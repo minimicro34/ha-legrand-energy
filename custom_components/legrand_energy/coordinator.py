@@ -22,6 +22,7 @@ from .api import (
 )
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
 from .contract_service import ContractService
+from .helpers.measurement_diagnostics import numeric_row, status_structure
 from .helpers.measurement_processor import MeasurementProcessor
 from .measurement_service import MeasurementService
 from .models import (
@@ -112,11 +113,56 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         """Probe one home without exposing its identifier."""
         assert self.private_api is not None
         payload = await self.private_api.homestatus(home_id)
-        from .helpers.measurement_diagnostics import status_structure
-
         _LOGGER.warning(
             "Legrand Energy homestatus structure: %s", status_structure(payload)
         )
+
+    async def async_debug_history(self, start: datetime, end: datetime) -> None:
+        """Probe one unambiguous meter without modifying measurement caches."""
+        if self.private_api is None or self.data is None:
+            raise ValueError("Private measurement API unavailable")
+        if not timedelta(0) < end - start <= timedelta(days=1):
+            raise ValueError("Diagnostic window must be at most one day")
+        totals = [
+            module
+            for module in self.data.modules.values()
+            if module.bridge is not None and module.id.endswith("#5")
+        ]
+        if len(totals) != 1:
+            raise ValueError("Diagnostic requires exactly one EcoMeter")
+        total = totals[0]
+        home_id = total.home_id or self.api.get_first_home_id()
+        if home_id is None:
+            raise ValueError("Diagnostic home unavailable")
+        modules = [
+            (module.id, module.bridge)
+            for module in self.data.modules.values()
+            if module.bridge is not None
+            and module.bridge == total.bridge
+            and module.home_id == total.home_id
+            and module.id.rsplit("#", 1)[-1] in {"0", "1", "2", "3", "4", "5"}
+        ]
+        payload = await self.private_api.get_electricity_measures(
+            home_id, modules, int(start.timestamp()), int(end.timestamp())
+        )
+        aliases = {module_id: module_id.rsplit("#", 1)[-1] for module_id, _ in modules}
+        for item in payload.get("body", {}).get("home", {}).get("modules", []):
+            alias = aliases.get(item.get("id"))
+            if alias is None:
+                continue
+            for measure in item.get("measures", []):
+                begin = measure.get("beg_time")
+                step = measure.get("step_time")
+                if not isinstance(begin, int) or not isinstance(step, int):
+                    continue
+                rows = [numeric_row(row) for row in measure.get("value", [])]
+                _LOGGER.warning(
+                    "Legrand history probe: circuit=%s begin=%d step=%d rows=%s",
+                    alias,
+                    begin,
+                    step,
+                    rows,
+                )
 
     async def async_debug_tariff_fields(self) -> None:
         """Log current and midnight-adjacent tariff state at INFO level."""
