@@ -112,34 +112,10 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         """Probe one home without exposing its identifier."""
         assert self.private_api is not None
         payload = await self.private_api.homestatus(home_id)
-        interesting = ("power", "current", "energy", "consumption", "measure", "load")
-        matches: list[str] = []
-        module_types: set[str] = set()
-
-        def walk(value: object, path: str = "root") -> None:
-            if isinstance(value, dict):
-                module_type = value.get("type")
-                if isinstance(module_type, str):
-                    module_types.add(module_type)
-
-                for key, child in value.items():
-                    child_path = f"{path}.{key}"
-                    if any(term in key.lower() for term in interesting):
-                        if isinstance(child, (str, int, float, bool)) or child is None:
-                            matches.append(f"{child_path}={child!r}")
-                        else:
-                            matches.append(f"{child_path}=<{type(child).__name__}>")
-                    walk(child, child_path)
-            elif isinstance(value, list):
-                for index, child in enumerate(value):
-                    walk(child, f"{path}[{index}]")
-
-        walk(payload)
+        from .helpers.measurement_diagnostics import status_structure
 
         _LOGGER.warning(
-            "Legrand Energy homestatus probe: module_types=%s; matching_fields=%s",
-            sorted(module_types),
-            matches or ["<none>"],
+            "Legrand Energy homestatus structure: %s", status_structure(payload)
         )
 
     async def async_debug_tariff_fields(self) -> None:
