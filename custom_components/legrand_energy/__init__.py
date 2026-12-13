@@ -5,11 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import aiohttp
+import voluptuous as vol
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    ServiceValidationError,
+)
 from homeassistant.helpers import config_entry_oauth2_flow
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -224,6 +229,24 @@ async def async_setup_entry(
         DOMAIN,
         "debug_tariff_fields",
         debug_tariff_fields,
+    )
+
+    async def debug_history(call: ServiceCall) -> None:
+        """Run an explicit bounded historical measurement probe."""
+        try:
+            await coordinator.async_debug_history(
+                call.data["start"], call.data["end"]
+            )
+        except ValueError as err:
+            raise ServiceValidationError(str(err)) from err
+
+    hass.services.async_register(
+        DOMAIN,
+        "debug_history",
+        debug_history,
+        schema=vol.Schema(
+            {vol.Required("start"): cv.datetime, vol.Required("end"): cv.datetime}
+        ),
     )
 
     return True
