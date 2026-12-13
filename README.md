@@ -30,6 +30,7 @@ It automatically discovers your electrical, water and gas circuits and provides 
 - 📈 Consumption projections
 - 🔌 Per-circuit monitoring
 - 🏠 Contract and tariff information
+- 🩺 TIC connectivity diagnostics and automatic Home Assistant Repairs
 
 > **Note**
 >
@@ -94,6 +95,15 @@ The bundled card v1.0.11 offers a meter selector when multiple EcoMeters are pre
 - 🩺 Diagnostics support
 - 📦 HACS compatible
 
+### TIC connectivity and Repairs (v1.3.9)
+
+- Monitor the private Home + Control TIC (Télé-information client) link for each physical EcoMeter, at most once every five minutes per home.
+- Automatically create a native Home Assistant Repair when a previously working link first reports a fresh disconnected state, and clear it after the first fresh connected reading.
+- Do not interpret missing, stale or failed status responses as a confirmed disconnection or recovery. Installations that have never reported a connected TIC do not raise a TIC loss repair.
+- Use the cached diagnostic binary sensor and card 1.0.11 to display the connection state and last check time. Dashboard rendering adds no cloud requests.
+
+The maintainer validated both loss detection and automatic repair clearance on real hardware on December 13, 2026. If a repair appears, check the meter and Home + Control. Contact a qualified electrician if wiring requires attention.
+
 ### Reliability
 
 - 🔄 Automatic OAuth token refresh
@@ -101,6 +111,7 @@ The bundled card v1.0.11 offers a meter selector when multiple EcoMeters are pre
 - 🛡️ Automatic recovery from temporary API errors
 - 📉 Graceful handling of Netatmo API rate limits
 - 🚀 Intelligent caching of historical measurements to reduce private API traffic
+- 🛡️ Conservative suppression of probable catch-up interval-average power without altering recorded energy, costs or tariff allocation
 
 ## Known limitations
 
@@ -111,6 +122,8 @@ The bundled card v1.0.11 offers a meter selector when multiple EcoMeters are pre
 - Water and gas cost entities depend on the information returned by Home + Control.
 - Some installations expose consumption data but do not provide fluid pricing. In this case, the corresponding cost entities remain unavailable.
 - Fluid measurements may remain unavailable when no consumption history exists in Home + Control.
+- TIC status depends on undocumented private API fields and their freshness. A previously observed connection is required before raising a loss repair; after a restart without an existing repair, monitoring may need to observe a new connected state before detecting a loss.
+- Catch-up protection requires sufficient aligned circuit evidence and a known contract. It may not detect every abnormal interval, especially when preceding measurements are missing or a calendar day changes. It does not repair or redistribute historical energy.
 
 ---
 
@@ -334,6 +347,10 @@ reconstruct historical measurements that Recorder never stored.
 - Current electricity price
 - Next tariff change
 
+### Diagnostic connectivity
+
+Each physical EcoMeter exposes a native TIC connectivity binary sensor with device class `connectivity` and entity category `diagnostic`. It exposes `tic_status` (`connected`, `disconnected`, `not_detected`, or `unknown`) and `last_checked` (the monitor check time, not the physical transition time). A binary sensor in the `off` state may mean either disconnected or not detected; the `tic_status` attribute distinguishes them.
+
 ### Individual circuits
 
 Each electrical circuit exposes:
@@ -391,6 +408,10 @@ The integration preserves the last successfully retrieved values while waiting f
 
 Average power retains the original measurement timestamp and is marked old after 30 minutes. Valid interval averages can remain available for up to 90 minutes to accommodate delayed publication; older readings become unavailable. This is not instantaneous power.
 
+Starting with v1.3.9, probable catch-up readings are excluded from published interval-average power when a whole-home interval exceeds both 20 kW and three times the known contract power, immediately after two contiguous zero-total intervals with at least 100 Wh of aligned circuit consumption in each. The affected average power is unavailable until a newer valid measurement arrives. Native energy totals, costs, HP/HC allocation and cached history remain unchanged; no artificial historical redistribution is performed.
+
+TIC monitoring adds at most 12 private status calls per hour per home containing an EcoMeter. Temporary status errors retry after 15 minutes; a status rate-limit response pauses monitoring across homes for one hour. This does not change the existing measurement polling schedule. The public/private quota relationship is not established.
+
 Electricity contract information is cached for one hour. If a private API request fails (including HTTP 5xx or network errors), the integration retains the last valid contract and retries after 5, 15, 30, then 60 minutes (capped at 60 minutes). A successful refresh restores the normal hourly schedule. Authentication and rate-limit errors continue to use their existing handling.
 
 ---
@@ -421,7 +442,7 @@ The bundled **Legrand Energy Lovelace card (v1.0.11)** includes Day, Week, Month
 
 The charts prefer cached **Home + Control interval history**, including native HP/HC measurements. Home Assistant Recorder is used as a fallback when native history is temporarily unavailable. At midnight, the Day chart waits for the first new-day measurements rather than displaying yesterday's consumption.
 
-The six screenshots below show the bundled Lovelace card with native Home + Control measurements and a fresh average-power reading.
+The six screenshots below illustrate the bundled Lovelace card with native Home + Control measurements. They are from an earlier card version; the current TIC diagnostic colors are described below.
 
 ### Day
 
@@ -460,7 +481,7 @@ Card 1.0.11 displays the selected EcoMeter's cached TIC link status and last che
 
 ![Legrand Energy — Diagnostics panel](docs/card-diagnostics.png)
 
-*Expanded diagnostics and contract information.*
+*Expanded diagnostics and contract information (earlier card version, before the TIC status tile).*
 
 ---
 
