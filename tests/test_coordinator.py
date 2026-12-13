@@ -198,10 +198,11 @@ async def test_homestatus_diagnostic_summarizes_nested_fields(hass, caplog) -> N
     )
     await coordinator.async_debug_homestatus()
     coordinator.private_api.homestatus.assert_awaited_once_with("home-1")
-    assert "NLE" in caplog.text
-    assert "root.modules[0].power=120" in caplog.text
-    assert "root.modules[0].details.current=3.5" in caplog.text
-    assert "root.energy=<list>" in caplog.text
+    assert "root.modules[].power: int" in caplog.text
+    assert "root.modules[].details.current: float" in caplog.text
+    assert "root.energy: list" in caplog.text
+    assert "NLE" not in caplog.text
+    assert "3.5" not in caplog.text
 
 
 @pytest.mark.asyncio
@@ -540,3 +541,46 @@ async def test_diagnostics_use_meter_home_not_first_home(hass, caplog) -> None:
     ] == [("home-a", "a#5"), ("home-b", "b#5")]
     assert caplog.text.count("contract=unavailable") == 2
     coordinator.api.get_first_home_id.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_history_diagnostic_preserves_raw_intervals(hass, caplog) -> None:
+    coordinator = _coordinator(hass)
+    module = LegrandModule(
+        id="private#5", name="Total", type="NLE", bridge="private", home_id="home"
+    )
+    coordinator.data = LegrandEnergyData(modules={module.id: module})
+    coordinator.private_api.get_electricity_measures = AsyncMock(
+        return_value={
+            "body": {
+                "home": {
+                    "modules": [
+                        {
+                            "id": module.id,
+                            "measures": [
+                                {
+                                    "beg_time": 1796980000,
+                                    "step_time": 1800,
+                                    "value": [[60052, None, 60052, 0]],
+                                }
+                            ],
+                        }
+                    ]
+                }
+            }
+        }
+    )
+    start = datetime(2026, 12, 11, tzinfo=UTC)
+    end = start + timedelta(hours=4)
+    previous = coordinator.data
+    await coordinator.async_debug_history(start, end)
+    coordinator.private_api.get_electricity_measures.assert_awaited_once_with(
+        "home", [("private#5", "private")], int(start.timestamp()), int(end.timestamp())
+    )
+    assert "step=1800" in caplog.text
+    assert "60052.0, None, 60052.0, 0.0" in caplog.text
+    assert "private#5" not in caplog.text
+    assert coordinator.data is previous
+    with pytest.raises(ValueError, match="at most one day"):
+        await coordinator.async_debug_history(start, start + timedelta(days=2))
+    assert coordinator.private_api.get_electricity_measures.await_count == 1
