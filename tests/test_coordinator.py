@@ -584,3 +584,103 @@ async def test_history_diagnostic_preserves_raw_intervals(hass, caplog) -> None:
     with pytest.raises(ValueError, match="at most one day"):
         await coordinator.async_debug_history(start, start + timedelta(days=2))
     assert coordinator.private_api.get_electricity_measures.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_history_diagnostic_without_private_api_or_data(hass) -> None:
+    start = datetime(2026, 12, 11, tzinfo=UTC)
+    end = start + timedelta(hours=1)
+    coordinator = _coordinator(hass, private=False)
+    with pytest.raises(ValueError, match="Private measurement API unavailable"):
+        await coordinator.async_debug_history(start, end)
+    coordinator = _coordinator(hass)
+    coordinator.data = None
+    with pytest.raises(ValueError, match="Private measurement API unavailable"):
+        await coordinator.async_debug_history(start, end)
+    coordinator.private_api.get_electricity_measures.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("count", [0, 2])
+async def test_history_diagnostic_rejects_ambiguous_meters(hass, count) -> None:
+    coordinator = _coordinator(hass)
+    modules = {
+        f"meter{i}#5": LegrandModule(
+            id=f"meter{i}#5",
+            name="Total",
+            type="NLE",
+            bridge=f"meter{i}",
+            home_id=f"home{i}",
+        )
+        for i in range(count)
+    }
+    coordinator.data = LegrandEnergyData(modules=modules)
+    start = datetime(2026, 12, 11, tzinfo=UTC)
+    with pytest.raises(ValueError, match="exactly one EcoMeter"):
+        await coordinator.async_debug_history(start, start + timedelta(hours=1))
+    coordinator.private_api.get_electricity_measures.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_history_diagnostic_without_home(hass) -> None:
+    coordinator = _coordinator(hass)
+    total = LegrandModule(id="meter#5", name="Total", type="NLE", bridge="meter")
+    coordinator.data = LegrandEnergyData(modules={total.id: total})
+    coordinator.api.get_first_home_id.return_value = None
+    start = datetime(2026, 12, 11, tzinfo=UTC)
+    with pytest.raises(ValueError, match="Diagnostic home unavailable"):
+        await coordinator.async_debug_history(start, start + timedelta(hours=1))
+    coordinator.private_api.get_electricity_measures.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_history_diagnostic_batches_all_six_electric_channels(hass, caplog) -> None:
+    coordinator = _coordinator(hass)
+    modules = {
+        f"meter#{i}": LegrandModule(
+            id=f"meter#{i}",
+            name=f"Channel {i}",
+            type="NLE",
+            bridge="meter",
+            home_id="home",
+        )
+        for i in range(9)
+    }
+    coordinator.data = LegrandEnergyData(modules=modules)
+    coordinator.private_api.get_electricity_measures = AsyncMock(
+        return_value={
+            "body": {
+                "home": {
+                    "modules": [
+                        {"id": "foreign#5", "measures": [{"value": [[99999]]}]},
+                        {
+                            "id": "meter#4",
+                            "measures": [
+                                {"beg_time": None, "step_time": 1800, "value": [[9]]},
+                                {
+                                    "beg_time": 1796980000,
+                                    "step_time": 1800,
+                                    "value": [[0], [None]],
+                                },
+                            ],
+                        },
+                    ]
+                }
+            }
+        }
+    )
+    start = datetime(2026, 12, 11, tzinfo=UTC)
+    end = start + timedelta(days=1)
+    await coordinator.async_debug_history(start, end)
+    coordinator.private_api.get_electricity_measures.assert_awaited_once_with(
+        "home",
+        [(f"meter#{i}", "meter") for i in range(6)],
+        int(start.timestamp()),
+        int(end.timestamp()),
+    )
+    assert "circuit=4" in caplog.text
+    assert "rows=[[0.0], [None]]" in caplog.text
+    assert "99999" not in caplog.text
+    assert "foreign#5" not in caplog.text
+    assert "meter#4" not in caplog.text
+    assert caplog.text.count("Legrand history probe:") == 1
