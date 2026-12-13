@@ -41,6 +41,7 @@ from .private_api import (
     LegrandPrivateApiRateLimitError,
 )
 from .tariff_engine import TariffEngine, TariffState
+from .tic_monitor import TicMonitor, TicReading
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +79,22 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         )
 
         self._home_services: dict[str, tuple[ContractService, MeasurementService]] = {}
+        self._tic_monitor: TicMonitor | None = None
+
+    def enable_tic_monitor(self) -> None:
+        """Enable TIC monitoring after successful initial setup."""
+        if self.private_api is not None:
+            self._tic_monitor = TicMonitor(
+                self.hass, self.config_entry.entry_id, self.private_api
+            )
+
+    def tic_reading(self, module: LegrandModule | None) -> TicReading:
+        """Expose cached TIC diagnostics for the selected physical meter."""
+        if self._tic_monitor is not None and module is not None:
+            home_id = module.home_id or self.api.get_first_home_id()
+            if home_id is not None:
+                return self._tic_monitor.reading(home_id, module.id)
+        return TicReading("unknown", None)
 
     def _services_for_home(
         self, home_id: str
@@ -92,9 +109,10 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         return self._home_services[home_id]
 
     async def async_debug_homestatus(self) -> None:
-        """Compare on-demand private and OAuth-authenticated status responses."""
+        """Inspect TIC status using only the private Home + Control session."""
         if self.private_api is None:
             _LOGGER.warning("Private Home + Control API is unavailable")
+            return
 
         home_ids = list(self.data.homes) if self.data else []
         if not home_ids:
@@ -106,53 +124,37 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             return
 
         for index, home_id in enumerate(sorted(home_ids), start=1):
-            _LOGGER.info("Legrand homestatus diagnostic: home=%d", index)
-            if self.private_api is not None:
-                try:
-                    payload = await self.private_api.homestatus(home_id)
-                except LegrandPrivateApiError as err:
-                    _LOGGER.warning(
-                        "Legrand homestatus private probe failed: home=%d error=%s",
-                        index,
-                        type(err).__name__,
-                    )
-                else:
-                    self._log_home_status(payload, home_id, index, "private")
-
             try:
-                payload = await self.api.homestatus(home_id)
-            except LegrandEnergyApiError as err:
+                payload = await self.private_api.homestatus(home_id)
+            except LegrandPrivateApiError as err:
                 _LOGGER.warning(
-                    "Legrand homestatus OAuth probe failed: home=%d error=%s",
+                    "Legrand homestatus private probe failed: home=%d error=%s",
                     index,
                     type(err).__name__,
                 )
             else:
-                self._log_home_status(payload, home_id, index, "oauth")
+                self._log_home_status(payload, home_id, index)
 
     @staticmethod
     def _log_home_status(
-        payload: dict[str, Any], home_id: str, home_index: int, source: str
+        payload: dict[str, Any], home_id: str, home_index: int
     ) -> None:
         """Log bounded diagnostic fields without disclosing home identifiers."""
         body = payload.get("body")
         home = body.get("home") if isinstance(body, dict) else None
         if isinstance(home, dict) and home.get("id") not in (None, home_id):
             _LOGGER.warning(
-                "Legrand homestatus response home mismatch: source=%s home=%d",
-                source,
+                "Legrand homestatus response home mismatch: source=private home=%d",
                 home_index,
             )
             return
         _LOGGER.warning(
-            "Legrand Energy homestatus structure: source=%s home=%d fields=%s",
-            source,
+            "Legrand Energy homestatus structure: source=private home=%d fields=%s",
             home_index,
             status_structure(payload),
         )
         _LOGGER.warning(
-            "Legrand Energy TIC probe: source=%s home=%d meters=%s",
-            source,
+            "Legrand Energy TIC probe: source=private home=%d meters=%s",
             home_index,
             tic_status(payload),
         )
@@ -507,6 +509,9 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                         measurement_service,
                         previous,
                     )
+                if self._tic_monitor is not None:
+                    for home_id, home_modules in sorted(grouped.items()):
+                        await self._tic_monitor.async_poll(home_id, home_modules)
                 self._home_services = {
                     key: value
                     for key, value in self._home_services.items()
@@ -577,6 +582,8 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                     tariff_engine=tariff_engine,
                     previous_data=self.data,
                 )
+                if self._tic_monitor is not None:
+                    await self._tic_monitor.async_poll(legacy_home_id, modules)
 
             return LegrandEnergyData(
                 modules=modules,

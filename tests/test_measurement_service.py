@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -14,6 +15,7 @@ from custom_components.legrand_energy.models import (
     LegrandMeasurements,
     LegrandModule,
 )
+from custom_components.legrand_energy.models.contract import Contract
 from custom_components.legrand_energy.private_api import (
     LegrandPrivateApi,
     LegrandPrivateApiError,
@@ -521,3 +523,107 @@ def test_native_cost_excludes_previous_period() -> None:
         EnergyPoint(timestamp=start, energy=100.0, price=0.25),
     ]
     assert MeasurementService._native_cost(points, start) == 0.25
+
+
+@pytest.mark.asyncio
+async def test_catch_up_preserves_totals_costs_history_and_recovers(monkeypatch):
+    start = datetime(2026, 12, 11, 9, 27, 30, tzinfo=UTC)
+    now = start + timedelta(minutes=65)
+    monkeypatch.setattr(service_module.dt_util, "now", lambda: now)
+    api = AsyncMock()
+    service = MeasurementService(api)
+    modules = {
+        f"meter#{i}": LegrandModule(
+            id=f"meter#{i}", name="Circuit", type="NLE", bridge="meter"
+        )
+        for i in range(6)
+    }
+    contract = Contract(
+        id="contract",
+        type="electricity",
+        tariff="base",
+        tariff_option="base",
+        power_threshold=6,
+        power_unit="kVA",
+        peak_price=0.2159,
+        off_peak_price=0.1438,
+        zones=[],
+        timetable=[],
+    )
+    native = {
+        0: [172, 269, 293],
+        1: [167, 151, 117],
+        2: [0, 0, 0],
+        3: [0, 0, 0],
+        4: [0, 0, 0],
+        5: [0, 0, 60052],
+    }
+
+    async def get_measures(**kwargs):
+        if kwargs["scale"] == "1day":
+            return {"body": {"home": {"modules": []}}}
+        return {
+            "body": {
+                "home": {
+                    "modules": [
+                        {
+                            "id": f"meter#{i}",
+                            "measures": [
+                                {
+                                    "beg_time": int(start.timestamp()),
+                                    "step_time": 1800,
+                                    "value": [
+                                        [
+                                            None,
+                                            None,
+                                            energy,
+                                            None,
+                                            None,
+                                            energy * 0.0002159,
+                                            None,
+                                        ]
+                                        for energy in values
+                                    ],
+                                }
+                            ],
+                        }
+                        for i, values in native.items()
+                    ]
+                }
+            }
+        }
+
+    api.get_fluid_measures.side_effect = get_measures
+    result = await service.async_get_all(
+        home_id="home",
+        modules=modules,
+        contract=contract,
+        tariff_engine=None,
+        previous_data=None,
+    )
+    total, circuits, _, _, _ = result
+    assert total is not None
+    assert total.average_power is None
+    assert total.energy_today == pytest.approx(60.052)
+    assert total.energy_year == pytest.approx(60.052)
+    assert total.cost_today == pytest.approx(60.052 * 0.2159)
+    assert circuits["meter#5"].average_power is None
+    assert circuits["meter#0"].average_power == 586
+    history = service.cached_energy_history(
+        "meter#5", start=start, end=now + timedelta(seconds=1)
+    )
+    assert history[-1]["energy_kwh"] == pytest.approx(60.052)
+    native[5].append(507)
+    for i in range(5):
+        native[i].append(0)
+    now += timedelta(minutes=30)
+    total, circuits, _, _, _ = await service.async_get_all(
+        home_id="home",
+        modules=modules,
+        contract=contract,
+        tariff_engine=None,
+        previous_data=None,
+    )
+    assert total is not None
+    assert total.average_power == 1014
+    assert total.energy_today == pytest.approx(60.559)

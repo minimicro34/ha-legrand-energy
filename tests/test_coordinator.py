@@ -694,86 +694,148 @@ async def test_history_diagnostic_batches_all_six_electric_channels(
 
 
 @pytest.mark.asyncio
-async def test_homestatus_compares_oauth_and_private(hass, caplog) -> None:
+@pytest.mark.parametrize("state", [True, False, None])
+async def test_homestatus_private_only(hass, caplog, state) -> None:
     coordinator = _coordinator(hass)
     coordinator.api.get_first_home_id.return_value = "secret-home"
-    private_payload = {
-        "body": {
-            "home": {
-                "id": "secret-home",
-                "modules": [{"type": "NLE", "tic_link_state": True}],
+    coordinator.private_api.homestatus = AsyncMock(
+        return_value={
+            "body": {
+                "home": {
+                    "id": "secret-home",
+                    "modules": [
+                        {
+                            "type": "NLE",
+                            "id": "secret-meter",
+                            "tic_link_state": state,
+                            "tic_version": -1,
+                            "timestamp": 1797162516,
+                        }
+                    ],
+                }
             }
         }
-    }
-    oauth_payload = {
-        "body": {
-            "home": {
-                "id": "secret-home",
-                "modules": [{"type": "NLE", "tic_link_state": False}],
-            }
-        }
-    }
-    coordinator.private_api.homestatus = AsyncMock(return_value=private_payload)
-    coordinator.api.homestatus.return_value = oauth_payload
+    )
 
     await coordinator.async_debug_homestatus()
 
     coordinator.private_api.homestatus.assert_awaited_once_with("secret-home")
-    coordinator.api.homestatus.assert_awaited_once_with("secret-home")
+    coordinator.api.homestatus.assert_not_awaited()
     assert "source=private home=1 meters=" in caplog.text
-    assert "source=oauth home=1 meters=" in caplog.text
-    assert "'tic_link_state': True" in caplog.text
-    assert "'tic_link_state': False" in caplog.text
+    assert f"'tic_link_state': {state}" in caplog.text
+    assert "'tic_version': -1" in caplog.text
+    assert "'timestamp': 1797162516" in caplog.text
     assert "secret-home" not in caplog.text
+    assert "secret-meter" not in caplog.text
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failing_source", ["oauth", "private"])
-async def test_homestatus_probe_failure_is_isolated(
-    hass, caplog, failing_source
+async def test_homestatus_private_failure_does_not_skip_other_homes(
+    hass, caplog
 ) -> None:
     coordinator = _coordinator(hass)
-    coordinator.api.get_first_home_id.return_value = "home-1"
-    coordinator.private_api.homestatus = AsyncMock(return_value={})
-    if failing_source == "oauth":
-        coordinator.api.homestatus.side_effect = LegrandEnergyApiError("secret-error")
-        successful_source = "private"
-        failed_source = "OAuth"
-    else:
-        coordinator.private_api.homestatus.side_effect = LegrandPrivateApiError(
-            "secret-error"
-        )
-        successful_source = "oauth"
-        failed_source = "private"
+    coordinator.data = LegrandEnergyData(
+        modules={},
+        homes={
+            "home-a": LegrandEnergyData(modules={}),
+            "home-b": LegrandEnergyData(modules={}),
+        },
+    )
+    coordinator.private_api.homestatus = AsyncMock(
+        side_effect=[LegrandPrivateApiError("secret-error"), {}]
+    )
 
     await coordinator.async_debug_homestatus()
 
-    assert f"homestatus {failed_source} probe failed" in caplog.text
-    assert f"source={successful_source} home=1 meters=" in caplog.text
+    assert [
+        call.args[0] for call in coordinator.private_api.homestatus.await_args_list
+    ] == ["home-a", "home-b"]
+    coordinator.api.homestatus.assert_not_awaited()
+    assert "homestatus private probe failed: home=1" in caplog.text
+    assert "source=private home=2 meters=" in caplog.text
     assert "secret-error" not in caplog.text
 
 
 @pytest.mark.asyncio
-async def test_homestatus_oauth_without_private_session(hass, caplog) -> None:
-    coordinator = _coordinator(hass, private=False)
+async def test_homestatus_rejects_mismatched_response_home(hass, caplog) -> None:
+    coordinator = _coordinator(hass)
     coordinator.api.get_first_home_id.return_value = "home-1"
+    coordinator.private_api.homestatus = AsyncMock(
+        return_value={"body": {"home": {"id": "secret-other-home", "modules": []}}}
+    )
 
     await coordinator.async_debug_homestatus()
 
-    coordinator.api.homestatus.assert_awaited_once_with("home-1")
-    assert "source=oauth home=1 meters=" in caplog.text
+    coordinator.api.homestatus.assert_not_awaited()
+    assert "response home mismatch: source=private home=1" in caplog.text
+    assert "secret-other-home" not in caplog.text
+    assert "source=private home=1 meters=" not in caplog.text
 
 
 @pytest.mark.asyncio
-async def test_homestatus_rejects_mismatched_response_home(hass, caplog) -> None:
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_coordinator_updates_cached_tic_with_energy(hass, legacy) -> None:
+    coordinator = _coordinator(hass)
+    now = datetime(2026, 12, 13, 12, tzinfo=UTC)
+    module = LegrandModule(
+        id="main", name="EcoMeter", type="NLE", home_id=None if legacy else "home"
+    )
+    modules = {module.id: module}
+    coordinator._module_service.async_get = AsyncMock(return_value=modules)
+    coordinator.api.get_first_home_id.return_value = "home" if legacy else None
+    if legacy:
+        contracts = coordinator._contract_service
+        measurements = coordinator._measurement_service
+    else:
+        contracts, measurements = coordinator._services_for_home("home")
+    contracts.async_get = AsyncMock(return_value=None)
+    value = LegrandMeasurements(energy_today=2.5)
+    measurements.async_get_all = AsyncMock(
+        return_value=(value, {"main": value}, {}, {}, None)
+    )
+    coordinator.private_api.homestatus = AsyncMock(
+        return_value={
+            "body": {
+                "home": {
+                    "id": "home",
+                    "modules": [
+                        {
+                            "id": "main",
+                            "type": "NLE",
+                            "tic_link_state": True,
+                            "timestamp": int(now.timestamp()),
+                        }
+                    ],
+                }
+            }
+        }
+    )
+    assert coordinator.tic_reading(module).status == "unknown"
+    coordinator.enable_tic_monitor()
+
+    with patch(
+        "custom_components.legrand_energy.tic_monitor.dt_util.utcnow",
+        return_value=now,
+    ):
+        coordinator.data = await coordinator._async_update_data()
+        assert coordinator.data.measurements.energy_today == 2.5
+        assert coordinator.tic_reading(module).status == "connected"
+        assert coordinator.tic_reading(module).checked_at == now
+        assert coordinator.tic_reading(None).status == "unknown"
+        coordinator.data = await coordinator._async_update_data()
+
+    coordinator.private_api.homestatus.assert_awaited_once_with("home")
+    coordinator.api.homestatus.assert_not_awaited()
+    assert measurements.async_get_all.await_count == 2
+
+
+def test_tic_monitor_without_private_session_or_home(hass) -> None:
+    module = LegrandModule(id="main", name="EcoMeter", type="NLE")
     coordinator = _coordinator(hass, private=False)
-    coordinator.api.get_first_home_id.return_value = "home-1"
-    coordinator.api.homestatus.return_value = {
-        "body": {"home": {"id": "secret-other-home", "modules": []}}
-    }
+    coordinator.enable_tic_monitor()
+    assert coordinator.tic_reading(module).status == "unknown"
 
-    await coordinator.async_debug_homestatus()
-
-    assert "response home mismatch: source=oauth home=1" in caplog.text
-    assert "secret-other-home" not in caplog.text
-    assert "source=oauth home=1 meters=" not in caplog.text
+    coordinator = _coordinator(hass)
+    coordinator.enable_tic_monitor()
+    assert coordinator.tic_reading(module).status == "unknown"
+    coordinator.api.homestatus.assert_not_awaited()

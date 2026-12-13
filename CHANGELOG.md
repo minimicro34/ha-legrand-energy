@@ -6,6 +6,31 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.9-beta3] - 2026-12-13
+
+### Changed
+
+- Keep the on-demand TIC diagnostic on the private Home + Control session only, after live comparison confirmed that the OAuth-authenticated response omitted the TIC fields.
+- Remove temporary OAuth comparison code and retain the existing OAuth authentication and normal polling behavior.
+
+### Added
+
+- Monitor the private TIC link at most every five minutes per home, with a native Home Assistant Repair at the first fresh disconnected observation on a previously connected EcoMeter. Clear the repair at the first fresh connected observation.
+
+- Card 1.0.10: expose the cached TIC link diagnostic in the contract and diagnostics section, with the last check time and a native diagnostic connectivity binary sensor per EcoMeter. No additional polling.
+
+### Fixed
+
+- Suppress probable catch-up interval-average power when a large total measurement follows two consecutive zero total intervals with aligned active electrical circuits. Retain all measured energy, costs, native history and tariff attribution.
+
+### Tests
+
+- Verify connected, disconnected and unknown TIC states, sanitized diagnostics, home isolation, and the absence of OAuth status requests during the private probe.
+- Cover TIC polling and recovery, error backoff and conservative catch-up detection, including preservation of energy totals.
+- Cover the diagnostic binary sensor, stale readings, and card selection across multiple EcoMeters.
+
+---
+
 ## [1.3.9-beta2] - 2026-12-13
 
 ### Improved

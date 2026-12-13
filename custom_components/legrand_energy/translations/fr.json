@@ -3,6 +3,9 @@
     "binary_sensor": {
       "off_peak": {
         "name": "Heures creuses"
+      },
+      "tic_link": {
+        "name": "Liaison TIC"
       }
     },
     "sensor": {
@@ -114,5 +117,12 @@
 
   "application_credentials": {
     "description": "Créez une application dans le portail développeur Netatmo, puis saisissez le Client ID et le Client Secret."
+  },
+
+  "issues": {
+    "tic_link_lost": {
+      "title": "Liaison TIC de l’EcoMeter indisponible",
+      "description": "L’EcoMeter {meter} signalait une liaison TIC fonctionnelle, mais indique désormais une perte de liaison. Vérifiez le compteur et Home + Control. Si le câblage nécessite une intervention, faites appel à un électricien qualifié. Cette réparation disparaît automatiquement après un nouveau relevé valide indiquant une liaison rétablie."
+    }
   }
 }

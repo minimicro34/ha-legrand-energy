@@ -27,10 +27,11 @@ Current nominal behavior:
 | Private current-day measurements | Every coordinator update |
 | Private historical measurements | Startup and calendar-day change |
 | Private electricity contract refresh | One hour |
+| Private TIC status (beta3) | Five minutes per home, with error backoff |
 
 Current-day measurements are requested in batches by home and fluid type, not individually for every circuit.
 
-A home containing electricity circuits only generates approximately 120 private measurement requests per hour, plus contract refreshes.
+A home containing electricity circuits only generates approximately 120 private measurement requests per hour, plus contract refreshes and up to 12 private TIC status requests per hour in beta3.
 
 Each additional fluid type or home increases private request volume.
 
@@ -149,3 +150,11 @@ DeviceInfo instance. OAuth typing follows the HA 2026.12 base implementation
 without changing authentication behavior. External dependency warnings have been observed; consult current logs for their status.
 
 For permanent validation, support and release rules, see AGENTS.md and CONTRIBUTING.md. Consult the generated [COMPATIBILITY.md](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) for automated results rather than recording changing CI metrics here.
+
+## TIC and catch-up investigation (2026-12-13)
+
+Live beta2 comparison showed that the private homestatus response exposes tic_link_state=true, tic_version=-1 and a module timestamp on a working TIC installation; the OAuth-authenticated response omitted all three. The meaning of version -1 and the timing of physical disconnection/reconnection remain unverified. Beta3 removes the temporary OAuth comparison. Repair criteria are intentionally provisional: five-minute private status polling, a previously connected meter, one fresh false observation opens a repair and one fresh true observation clears it, unknown/error/stale samples do not change the repair. No-TIC meters that never report true are not alerted. The status endpoint's undocumented semantics and API quota impact require real validation.
+
+Native history confirmed zero total with active circuits from the source point 2026-12-08 18:27:30 CET; 2026-12-10 native total was zero while five circuits totaled 14.208 kWh. At 2026-12-11 11:27:30 CET the native total reported 60,052 Wh in 1800 seconds, implying 120,104 W; the five circuits summed 410 Wh. This is a probable catch-up, not a conversion error. Beta3 only suppresses publication of suspect total interval-average power when a known contract and two immediately preceding aligned zero-total intervals with at least 100 Wh of measured circuit energy each corroborate a very large point (above 20 kW and three times contract power). No redistribution or deletion of native energy. The heuristic is deliberately conservative; missing contracts or incomplete evidence, including early after midnight, do not establish catch-up. Validate hardware behavior before stable release.
+
+Card 1.0.10 and the native diagnostic connectivity binary sensor use the same per-home cached private TIC readings, with no additional cloud calls. The diagnostic distinguishes connected, disconnected after a previously observed connection, not detected, and unknown (including missing or stale status). Last checked is the local check time, not the physical transition time. The observed-connected flag is currently in memory except for an existing persistent repair; restart while disconnected before a repair is raised may prevent detection until the next valid connected observation. The private module timestamp semantics remain provisional.

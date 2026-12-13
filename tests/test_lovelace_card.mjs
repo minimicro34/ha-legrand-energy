@@ -119,7 +119,7 @@ test("auto-discovers period and contract sensors for the selected EcoMeter", () 
   }};
   assert.equal(card._autoEntity(null, ["puissance_souscrite"]), prefix + "puissance_souscrite");
   assert.equal(card.children[0].children[0].children.at(-2).children[0].textContent, "Contrat et diagnostics");
-  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.8");
+  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.10");
   for (const [period, suffix] of [["week", "energie"], ["month", "energie_2"], ["year", "energie_3"]]) {
     card._period = period;
     assert.equal(card._periodEntity(), prefix + suffix);
@@ -1041,4 +1041,43 @@ test("weekly calendar slots retain missing days across a daylight saving transit
   assert.equal(bars.length, 1);
   assert.ok(Math.abs(bars[0].x - (56 + 6 * (800 - 56 - 12) / 7 + 2)) < 0.0001);
   assert.equal(svg.children.filter((element) => element.y === 207).length, 7);
+});
+
+
+test("TIC diagnostics follow the selected meter and preserve unknown states", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.a" });
+  card._registry = Object.fromEntries([
+    ["sensor.a", "a_energy_today", "entry"],
+    ["sensor.b", "b_energy_today", "entry"],
+    ["binary_sensor.a_tic", "a_tic_link", "entry"],
+    ["binary_sensor.b_tic", "b_tic_link", "entry"],
+    ["binary_sensor.other_tic", "a_tic_link", "other"],
+  ].map(([entity_id, unique_id, config_entry_id]) => [entity_id, {
+    entity_id, unique_id, config_entry_id, platform: "legrand_energy",
+  }]));
+  card._hass = { states: {
+    "sensor.a": { state: "1" },
+    "sensor.b": { state: "2" },
+    "binary_sensor.a_tic": { state: "on", attributes: {
+      tic_status: "connected", last_checked: "2026-12-13T12:00:00Z",
+    }},
+    "binary_sensor.b_tic": { state: "off", attributes: { tic_status: "not_detected" } },
+    "binary_sensor.other_tic": { state: "off" },
+  }};
+  assert.equal(card._ticDiagnostic().label, "Connectée");
+  assert.ok(card._ticDiagnostic().checked);
+  card._render();
+  assert.match(JSON.stringify(card.children), /Liaison TIC/);
+  assert.match(JSON.stringify(card.children), /Dernière vérification/);
+  card._selectMeter("sensor.b");
+  assert.equal(card._ticDiagnostic().label, "Non détectée");
+  card._hass.states["binary_sensor.b_tic"].attributes.tic_status = "disconnected";
+  assert.equal(card._ticDiagnostic().label, "Déconnectée");
+  card._hass.states["binary_sensor.b_tic"].state = "unknown";
+  assert.equal(card._ticDiagnostic().label, "État inconnu");
+  card._selectMeter("sensor.a");
+  assert.equal(card._ticDiagnostic().label, "Connectée");
+  delete card._hass.states["binary_sensor.a_tic"];
+  assert.equal(card._ticDiagnostic(), null);
 });
