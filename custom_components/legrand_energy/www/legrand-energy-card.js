@@ -1,5 +1,5 @@
 /* Legrand Energy Lovelace card — bundled with the integration. */
-const LEGRAND_ENERGY_CARD_VERSION = "1.0.10";
+const LEGRAND_ENERGY_CARD_VERSION = "1.0.11";
 class LegrandEnergyCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !config.entity.trim()) {
@@ -188,13 +188,17 @@ class LegrandEnergyCard extends HTMLElement {
     const label = state.state === "on" ? "Connectée" :
       state.state === "off" ? (state.attributes?.tic_status === "not_detected"
         ? "Non détectée" : "Déconnectée") : "État inconnu";
+    const color = state.state === "on" ? "var(--success-color, #43a047)" :
+      state.state === "off" ? (state.attributes?.tic_status === "not_detected"
+        ? "var(--secondary-text-color)" : "var(--error-color, #db4437)") :
+      "var(--warning-color, #ffa600)";
     const raw = state.attributes?.last_checked;
     const date = raw ? new Date(raw) : null;
     const checked = date && Number.isFinite(date.getTime())
       ? new Intl.DateTimeFormat(this._hass?.locale?.language || "fr-FR", {
           day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
         }).format(date) : null;
-    return { label, checked };
+    return { label, checked, color };
   }
 
   _nextTariffChange() {
@@ -1317,7 +1321,7 @@ class LegrandEnergyCard extends HTMLElement {
           "padding:14px;border:1px solid var(--divider-color);border-radius:12px;background:var(--secondary-background-color,var(--card-background-color))");
         tile.appendChild(this._element("div", "Liaison TIC",
           "font-size:12px;color:var(--secondary-text-color);margin-bottom:8px"));
-        tile.appendChild(this._element("strong", tic.label, "font-size:16px"));
+        tile.appendChild(this._element("strong", tic.label, "font-size:16px;color:" + tic.color));
         if (tic.checked) tile.appendChild(this._element("div", "Dernière vérification : " + tic.checked,
           "font-size:12px;color:var(--secondary-text-color);margin-top:5px"));
         grid.appendChild(tile);

@@ -119,7 +119,7 @@ test("auto-discovers period and contract sensors for the selected EcoMeter", () 
   }};
   assert.equal(card._autoEntity(null, ["puissance_souscrite"]), prefix + "puissance_souscrite");
   assert.equal(card.children[0].children[0].children.at(-2).children[0].textContent, "Contrat et diagnostics");
-  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.10");
+  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.11");
   for (const [period, suffix] of [["week", "energie"], ["month", "energie_2"], ["year", "energie_3"]]) {
     card._period = period;
     assert.equal(card._periodEntity(), prefix + suffix);
@@ -1080,4 +1080,33 @@ test("TIC diagnostics follow the selected meter and preserve unknown states", ()
   assert.equal(card._ticDiagnostic().label, "Connectée");
   delete card._hass.states["binary_sensor.a_tic"];
   assert.equal(card._ticDiagnostic(), null);
+});
+
+
+test("TIC diagnostic renders theme-aware colors for every status", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.energy" });
+  card._registry = {
+    "sensor.energy": { unique_id: "meter_energy_today", config_entry_id: "entry" },
+    "binary_sensor.tic": { entity_id: "binary_sensor.tic", platform: "legrand_energy",
+      unique_id: "meter_tic_link", config_entry_id: "entry" },
+  };
+  card._hass = { states: { "sensor.energy": { state: "1" } } };
+  for (const [state, status, label, color] of [
+    ["on", "connected", "Connectée", "var(--success-color, #43a047)"],
+    ["off", "disconnected", "Déconnectée", "var(--error-color, #db4437)"],
+    ["off", "not_detected", "Non détectée", "var(--secondary-text-color)"],
+    ["unknown", "unknown", "État inconnu", "var(--warning-color, #ffa600)"],
+    ["unavailable", "connected", "État inconnu", "var(--warning-color, #ffa600)"],
+  ]) {
+    card._hass.states["binary_sensor.tic"] = { state, attributes: { tic_status: status } };
+    card._render();
+    const details = card.children[0].children[0].children.at(-2);
+    const tile = details.children[1].children.at(-1);
+    assert.equal(tile.children[0].textContent, "Liaison TIC");
+    assert.equal(tile.children[1].textContent, label);
+    assert.equal(tile.children[1].style.cssText, "font-size:16px;color:" + color);
+    assert.equal(card.children[0].children[0].children.at(-1).textContent,
+      "Version de la carte : 1.0.11");
+  }
 });
