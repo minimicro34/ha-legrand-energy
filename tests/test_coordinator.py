@@ -770,3 +770,72 @@ async def test_homestatus_rejects_mismatched_response_home(hass, caplog) -> None
     assert "response home mismatch: source=private home=1" in caplog.text
     assert "secret-other-home" not in caplog.text
     assert "source=private home=1 meters=" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_coordinator_updates_cached_tic_with_energy(hass, legacy) -> None:
+    coordinator = _coordinator(hass)
+    now = datetime(2026, 12, 13, 12, tzinfo=UTC)
+    module = LegrandModule(
+        id="main", name="EcoMeter", type="NLE", home_id=None if legacy else "home"
+    )
+    modules = {module.id: module}
+    coordinator._module_service.async_get = AsyncMock(return_value=modules)
+    coordinator.api.get_first_home_id.return_value = "home" if legacy else None
+    if legacy:
+        contracts = coordinator._contract_service
+        measurements = coordinator._measurement_service
+    else:
+        contracts, measurements = coordinator._services_for_home("home")
+    contracts.async_get = AsyncMock(return_value=None)
+    value = LegrandMeasurements(energy_today=2.5)
+    measurements.async_get_all = AsyncMock(
+        return_value=(value, {"main": value}, {}, {}, None)
+    )
+    coordinator.private_api.homestatus = AsyncMock(
+        return_value={
+            "body": {
+                "home": {
+                    "id": "home",
+                    "modules": [
+                        {
+                            "id": "main",
+                            "type": "NLE",
+                            "tic_link_state": True,
+                            "timestamp": int(now.timestamp()),
+                        }
+                    ],
+                }
+            }
+        }
+    )
+    assert coordinator.tic_reading(module).status == "unknown"
+    coordinator.enable_tic_monitor()
+
+    with patch(
+        "custom_components.legrand_energy.tic_monitor.dt_util.utcnow",
+        return_value=now,
+    ):
+        coordinator.data = await coordinator._async_update_data()
+        assert coordinator.data.measurements.energy_today == 2.5
+        assert coordinator.tic_reading(module).status == "connected"
+        assert coordinator.tic_reading(module).checked_at == now
+        assert coordinator.tic_reading(None).status == "unknown"
+        coordinator.data = await coordinator._async_update_data()
+
+    coordinator.private_api.homestatus.assert_awaited_once_with("home")
+    coordinator.api.homestatus.assert_not_awaited()
+    assert measurements.async_get_all.await_count == 2
+
+
+def test_tic_monitor_without_private_session_or_home(hass) -> None:
+    module = LegrandModule(id="main", name="EcoMeter", type="NLE")
+    coordinator = _coordinator(hass, private=False)
+    coordinator.enable_tic_monitor()
+    assert coordinator.tic_reading(module).status == "unknown"
+
+    coordinator = _coordinator(hass)
+    coordinator.enable_tic_monitor()
+    assert coordinator.tic_reading(module).status == "unknown"
+    coordinator.api.homestatus.assert_not_awaited()

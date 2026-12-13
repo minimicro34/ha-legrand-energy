@@ -107,3 +107,42 @@ def test_non_total_and_non_electric_modules_unaffected():
     modules["meter#5"] = replace(modules["meter#5"], fluid_type=FluidType.WATER)
     result = catch_up_timestamp(modules["meter#5"], modules, points, contract(), now)
     assert result is None
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["no_points", "long_interval", "no_circuits", "one_previous", "negative", "nan"],
+)
+def test_catch_up_rejects_invalid_or_incomplete_interval_data(case):
+    modules, points = fixture()
+    if case == "no_points":
+        points["meter#5"] = []
+    elif case == "long_interval":
+        points["meter#5"][-1].interval_seconds = 7200
+    elif case == "no_circuits":
+        modules = {"meter#5": modules["meter#5"]}
+    elif case == "one_previous":
+        points["meter#5"].pop(0)
+    elif case == "negative":
+        points["meter#0"][0].energy = -1
+    elif case == "nan":
+        points["meter#0"][0].energy = float("nan")
+    result = catch_up_timestamp(
+        modules["meter#5"], modules, points, contract(), START + timedelta(minutes=65)
+    )
+    assert result is None
+
+
+def test_catch_up_handles_contract_in_va():
+    modules, points = fixture()
+    selected_contract = contract()
+    selected_contract.power_unit = "VA"
+    selected_contract.power_threshold = 6000
+    result = catch_up_timestamp(
+        modules["meter#5"],
+        modules,
+        points,
+        selected_contract,
+        START + timedelta(minutes=65),
+    )
+    assert result == point(2, 0).timestamp

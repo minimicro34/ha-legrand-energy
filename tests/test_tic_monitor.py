@@ -156,3 +156,53 @@ def test_cached_reading_distinguishes_all_four_states_and_expires():
     assert state.reading(START + timedelta(minutes=20)).status == "connected"
     assert state.reading(START + timedelta(minutes=36)).status == "unknown"
     assert not state.active
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["wrong_home", "missing_modules", "api_error"])
+async def test_invalid_status_preserves_repair_and_recovers(hass, monkeypatch, failure):
+    entry = MockConfigEntry(domain=DOMAIN)
+    entry.add_to_hass(hass)
+    registry = ir.async_get(hass)
+    api = AsyncMock()
+    monitor = TicMonitor(hass, entry.entry_id, api)
+    module = LegrandModule(id="meter", name="EcoMeter", type="NLE", home_id="home")
+    modules = {module.id: module}
+    now = START
+    monkeypatch.setattr(tic_monitor.dt_util, "utcnow", lambda: now)
+    issue_id = monitor._issue_id("home", "meter")
+
+    assert monitor.reading("home", "meter").status == "unknown"
+    api.homestatus.return_value = payload("home", "meter", True, now)
+    await monitor.async_poll("home", modules)
+    assert monitor.reading("home", "meter").status == "connected"
+    now += timedelta(minutes=5)
+    api.homestatus.return_value = payload("home", "meter", False, now)
+    await monitor.async_poll("home", modules)
+    assert registry.async_get_issue(DOMAIN, issue_id) is not None
+
+    now += timedelta(minutes=5)
+    if failure == "wrong_home":
+        api.homestatus.return_value = payload("other", "meter", True, now)
+    elif failure == "missing_modules":
+        api.homestatus.return_value = {"body": {"home": {"id": "home"}}}
+    else:
+        api.homestatus.side_effect = LegrandPrivateApiError("unavailable")
+    await monitor.async_poll("home", modules)
+    assert monitor.reading("home", "meter").status == "unknown"
+    assert monitor.reading("home", "meter").checked_at == now
+    assert registry.async_get_issue(DOMAIN, issue_id) is not None
+
+    # Reload restores an existing persistent repair, even before a true reading.
+    monitor = TicMonitor(hass, entry.entry_id, api)
+    now += timedelta(minutes=15)
+    api.homestatus.side_effect = None
+    api.homestatus.return_value = payload("home", "meter", False, now)
+    await monitor.async_poll("home", modules)
+    assert monitor.reading("home", "meter").status == "disconnected"
+    assert registry.async_get_issue(DOMAIN, issue_id) is not None
+    now += timedelta(minutes=5)
+    api.homestatus.return_value = payload("home", "meter", True, now)
+    await monitor.async_poll("home", modules)
+    assert monitor.reading("home", "meter").status == "connected"
+    assert registry.async_get_issue(DOMAIN, issue_id) is None
