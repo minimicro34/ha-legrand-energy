@@ -5,11 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import aiohttp
+import voluptuous as vol
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    ServiceValidationError,
+)
 from homeassistant.helpers import config_entry_oauth2_flow
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -17,6 +22,7 @@ from homeassistant.helpers.aiohttp_client import (
     async_create_clientsession,
     async_get_clientsession,
 )
+from homeassistant.util import dt as dt_util
 
 from .api import LegrandEnergyApi
 from .authentication import AuthenticationManager
@@ -226,7 +232,32 @@ async def async_setup_entry(
         debug_tariff_fields,
     )
 
+    _async_register_history_service(hass, coordinator)
+
     return True
+
+
+def _async_register_history_service(
+    hass: HomeAssistant, coordinator: LegrandEnergyCoordinator
+) -> None:
+    """Register the on-demand history diagnostic action."""
+
+    async def debug_history(call: ServiceCall) -> None:
+        """Run an explicit bounded historical measurement probe."""
+        try:
+            data = vol.Schema(
+                {vol.Required("start"): cv.datetime, vol.Required("end"): cv.datetime}
+            )(dict(call.data))
+        except vol.Invalid as err:
+            raise ServiceValidationError("Invalid diagnostic dates") from err
+        try:
+            await coordinator.async_debug_history(
+                dt_util.as_utc(data["start"]), dt_util.as_utc(data["end"])
+            )
+        except ValueError as err:
+            raise ServiceValidationError(str(err)) from err
+
+    hass.services.async_register(DOMAIN, "debug_history", debug_history)
 
 
 async def async_unload_entry(
