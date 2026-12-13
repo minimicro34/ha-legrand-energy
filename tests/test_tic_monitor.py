@@ -140,7 +140,6 @@ async def test_poll_errors_backoff_and_do_not_create_repairs(hass, monkeypatch):
     assert not monitor._states
 
 
-
 def test_cached_reading_distinguishes_all_four_states_and_expires():
     state = TicState()
     assert state.reading(START).status == "unknown"

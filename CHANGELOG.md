@@ -17,6 +17,8 @@ The format is based on Keep a Changelog.
 
 - Monitor the private TIC link at most every five minutes per home, with a native Home Assistant Repair at the first fresh disconnected observation on a previously connected EcoMeter. Clear the repair at the first fresh connected observation.
 
+- Card 1.0.10: expose the cached TIC link diagnostic in the contract and diagnostics section, with the last check time and a native diagnostic connectivity binary sensor per EcoMeter. No additional polling.
+
 ### Fixed
 
 - Suppress probable catch-up interval-average power when a large total measurement follows two consecutive zero total intervals with aligned active electrical circuits. Retain all measured energy, costs, native history and tariff attribution.
@@ -25,10 +27,9 @@ The format is based on Keep a Changelog.
 
 - Verify connected, disconnected and unknown TIC states, sanitized diagnostics, home isolation, and the absence of OAuth status requests during the private probe.
 - Cover TIC polling and recovery, error backoff and conservative catch-up detection, including preservation of energy totals.
+- Cover the diagnostic binary sensor, stale readings, and card selection across multiple EcoMeters.
 
 ---
-- Card 1.0.10: expose the cached TIC link diagnostic in the contract and diagnostics section, with the last check time and a native diagnostic connectivity binary sensor per EcoMeter. No additional polling.
-
 
 ## [1.3.9-beta2] - 2026-12-13
 

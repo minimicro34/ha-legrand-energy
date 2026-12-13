@@ -52,7 +52,8 @@ class TicState:
         if (
             self.reported is not None
             and self.last_timestamp is not None
-            and -60 <= now.timestamp() - self.last_timestamp
+            and -60
+            <= now.timestamp() - self.last_timestamp
             <= MAX_SAMPLE_AGE.total_seconds()
         ):
             if self.reported:

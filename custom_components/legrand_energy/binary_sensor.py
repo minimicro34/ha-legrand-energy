@@ -104,7 +104,6 @@ class LegrandBinarySensor(LegrandEntity, BinarySensorEntity):
         return self.entity_description.value_fn(self.home_data)
 
 
-
 class LegrandTicBinarySensor(LegrandEntity, BinarySensorEntity):
     """Expose the last valid TIC observation without additional polling."""
 
@@ -112,9 +111,7 @@ class LegrandTicBinarySensor(LegrandEntity, BinarySensorEntity):
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(
-        self, coordinator: LegrandEnergyCoordinator, module_id: str
-    ) -> None:
+    def __init__(self, coordinator: LegrandEnergyCoordinator, module_id: str) -> None:
         super().__init__(coordinator, module_id)
         self._attr_unique_id = f"{module_id}_tic_link"
 

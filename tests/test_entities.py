@@ -329,7 +329,6 @@ def test_entity_device_info_compatibility(
         assert child.device_info.via_device_id == expected_parent
 
 
-
 @pytest.mark.parametrize(
     ("status", "expected"),
     [
