@@ -41,6 +41,7 @@ from .private_api import (
     LegrandPrivateApiRateLimitError,
 )
 from .tariff_engine import TariffEngine, TariffState
+from .tic_monitor import TicMonitor
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +79,14 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         )
 
         self._home_services: dict[str, tuple[ContractService, MeasurementService]] = {}
+        self._tic_monitor: TicMonitor | None = None
+
+    def enable_tic_monitor(self) -> None:
+        """Enable TIC monitoring after successful initial setup."""
+        if self.private_api is not None:
+            self._tic_monitor = TicMonitor(
+                self.hass, self.config_entry.entry_id, self.private_api
+            )
 
     def _services_for_home(
         self, home_id: str
@@ -492,6 +501,9 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                         measurement_service,
                         previous,
                     )
+                if self._tic_monitor is not None:
+                    for home_id, home_modules in sorted(grouped.items()):
+                        await self._tic_monitor.async_poll(home_id, home_modules)
                 self._home_services = {
                     key: value
                     for key, value in self._home_services.items()
@@ -562,6 +574,8 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                     tariff_engine=tariff_engine,
                     previous_data=self.data,
                 )
+                if self._tic_monitor is not None:
+                    await self._tic_monitor.async_poll(legacy_home_id, modules)
 
             return LegrandEnergyData(
                 modules=modules,

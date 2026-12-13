@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 
 from homeassistant.util import dt as dt_util
 
+from .helpers.catch_up import catch_up_timestamp
 from .helpers.energy_series import EnergyPoint
 from .helpers.fluid_measurement_processor import FluidMeasurementProcessor
 from .helpers.measurement_processor import (
@@ -60,6 +61,7 @@ class MeasurementService:
 
         self._current_day_backoff = RetryBackoff(CURRENT_DAY_RETRY_DELAYS)
         self._waiting_today_points: set[str] = set()
+        self._suppressed_average: dict[str, datetime] = {}
 
     def _modules_for_fluid(
         self,
@@ -422,17 +424,32 @@ class MeasurementService:
                     )
                     self._waiting_today_points.remove(module_id)
 
-                measurements_by_module[module_id] = (
-                    MeasurementProcessor.build_measurements(
-                        today_points=today_points,
-                        week_points=week_points,
-                        month_points=month_points,
-                        year_points=year_points,
-                        peak_price=peak_price,
-                        off_peak_price=off_peak_price,
-                        now=now,
-                    )
+                measurement = MeasurementProcessor.build_measurements(
+                    today_points=today_points,
+                    week_points=week_points,
+                    month_points=month_points,
+                    year_points=year_points,
+                    peak_price=peak_price,
+                    off_peak_price=off_peak_price,
+                    now=now,
                 )
+                suspect = catch_up_timestamp(
+                    module, modules, today_points_by_module, contract, now
+                )
+                blocked = self._suppressed_average.get(module_id)
+                if suspect is not None and (blocked is None or suspect > blocked):
+                    blocked = suspect
+                    self._suppressed_average[module_id] = suspect
+                    _LOGGER.warning(
+                        "Probable EcoMeter energy catch-up: "
+                        "average power unavailable; energy retained"
+                    )
+                source = measurement.average_power_timestamp
+                if blocked is not None and source is not None and source <= blocked:
+                    measurement = replace(
+                        measurement, average_power=None, average_power_timestamp=None
+                    )
+                measurements_by_module[module_id] = measurement
 
             today_points = FluidMeasurementProcessor.points_since(
                 points,

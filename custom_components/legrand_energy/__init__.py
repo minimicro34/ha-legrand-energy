@@ -193,6 +193,7 @@ async def async_setup_entry(
 
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    coordinator.enable_tic_monitor()
 
     # Register the physical EcoMeter before platforms create circuit entities.
     # This also works on a fresh install with an empty device registry.

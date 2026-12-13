@@ -114,5 +114,12 @@
 
   "application_credentials": {
     "description": "Create an application in the Netatmo Developer Portal, then enter the Client ID and Client Secret below."
+  },
+
+  "issues": {
+    "tic_link_lost": {
+      "title": "EcoMeter TIC link unavailable",
+      "description": "The EcoMeter {meter} previously reported a working TIC link but now reports a sustained loss. Check the meter and Home + Control. If wiring needs attention, contact a qualified electrician. This repair clears automatically after two fresh connected readings."
+    }
   }
 }
