@@ -25,7 +25,7 @@ python -m pip install -r requirements_dev.txt
 Use Python 3.14 and Node.js 24, matching CI. Development requirements use the
 official `pytest-homeassistant` plugin. For a specific HA release, install
 matching versions of Home Assistant and the plugin in an isolated environment.
-The independent compatibility workflow runs daily according to the schedule defined in `.github/workflows/compatibility.yml`, manually and on applicable pull requests, testing Stable, Previous, Beta, fixed Minimum (Home Assistant 2026.11.0) and conditional Baseline when matching environments are available. Scheduled tests may be skipped if the same environment and commit have already passed. See the [generated compatibility report](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) for tested commits, exact versions, statuses, test counts and informative coverage. NOT TESTED and SKIPPED are not new successful validations. Normal CI and the 80% coverage gate remain authoritative.
+The independent compatibility workflow runs daily according to the schedule defined in `.github/workflows/compatibility.yml`, manually and on applicable pull requests, testing Stable, Previous, Beta, fixed Minimum (Home Assistant 2026.11.0) and conditional Baseline when matching environments are available. Scheduled tests may be skipped if the same environment and commit have already passed. See the [generated compatibility report](https://github.com/minimicro34/ha-legrand-energy/blob/compatibility-report/COMPATIBILITY.md) for tested commits, exact versions, statuses, test counts and informative coverage. NOT TESTED and SKIPPED are not new successful validations. Normal CI and the 90% coverage gate remain authoritative.
 
 ## Development workflow
 
@@ -55,7 +55,7 @@ make check
 - Ruff formatting verification
 - Ruff lint
 - mypy
-- pytest with coverage (minimum 80%)
+- pytest with coverage (minimum 90%)
 - Node.js Lovelace card regression tests (`node --test tests/test_lovelace_card.mjs`)
 
 Individual commands are also available:
@@ -89,7 +89,7 @@ Run the test suite with coverage reporting (without rerunning compilation, Ruff,
 make coverage
 ```
 
-The CI quality gate requires at least **80% total coverage**. The project currently targets roughly **90% coverage** while prioritizing meaningful behavioral tests over tests written only to increase the percentage.
+The CI quality gate requires at least **90% total coverage**, while prioritizing meaningful behavioral tests over tests written only to increase the percentage.
 
 ---
 
