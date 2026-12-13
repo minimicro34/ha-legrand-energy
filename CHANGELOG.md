@@ -10,14 +10,21 @@ The format is based on Keep a Changelog.
 
 ### Added
 
-- On-demand sanitized Home + Control status structure and historical electricity interval diagnostics for a single EcoMeter.
-- Preserve native measurement rows, missing values and interval durations for investigating total/circuit discrepancies and catch-up readings.
+- Add the on-demand `legrand_energy.debug_history` action for native historical electricity interval diagnostics on single-EcoMeter installations.
+- Report native measurement rows, missing values and interval durations for investigating total/circuit discrepancies and catch-up readings.
+
+### Improved
+
+- Extend `legrand_energy.debug_homestatus` to report response field paths and types without logging payload values.
 
 ### Tests
 
-- Cover diagnostic redaction, bounded historical requests and unchanged coordinator data.
+- Cover date validation and UTC conversion, diagnostic redaction, bounded historical requests, missing or ambiguous meter topology, and batching of the six electrical channels without including water or gas.
+- Verify that historical diagnostics preserve coordinator data and distinguish zero from missing measurements.
 
-No changes to routine polling, sensor calculations or the bundled card.
+### Changed
+
+- Keep routine polling, sensor calculations and the bundled Lovelace card unchanged.
 
 ---
 
