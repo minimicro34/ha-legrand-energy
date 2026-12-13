@@ -1,5 +1,5 @@
 /* Legrand Energy Lovelace card — bundled with the integration. */
-const LEGRAND_ENERGY_CARD_VERSION = "1.0.8";
+const LEGRAND_ENERGY_CARD_VERSION = "1.0.10";
 class LegrandEnergyCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !config.entity.trim()) {
@@ -170,6 +170,31 @@ class LegrandEnergyCard extends HTMLElement {
       "font-size:11px;font-weight:400;color:var(--secondary-text-color)");
     indicator.title = info.tooltip;
     return indicator;
+  }
+
+  _ticDiagnostic() {
+    const registry = this._registry || this._hass?.entities;
+    const anchor = registry?.[this._config?.entity];
+    if (!anchor?.unique_id?.endsWith("_energy_today")) return null;
+    const moduleId = anchor.unique_id.slice(0, -"_energy_today".length);
+    const matches = Object.values(registry).filter((entry) =>
+      entry.platform === "legrand_energy" &&
+      entry.config_entry_id === anchor.config_entry_id &&
+      entry.unique_id === moduleId + "_tic_link" &&
+      this._hass?.states?.[entry.entity_id]
+    );
+    if (matches.length !== 1) return null;
+    const state = this._hass.states[matches[0].entity_id];
+    const label = state.state === "on" ? "Connectée" :
+      state.state === "off" ? (state.attributes?.tic_status === "not_detected"
+        ? "Non détectée" : "Déconnectée") : "État inconnu";
+    const raw = state.attributes?.last_checked;
+    const date = raw ? new Date(raw) : null;
+    const checked = date && Number.isFinite(date.getTime())
+      ? new Intl.DateTimeFormat(this._hass?.locale?.language || "fr-FR", {
+          day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+        }).format(date) : null;
+    return { label, checked };
   }
 
   _nextTariffChange() {
@@ -1270,7 +1295,8 @@ class LegrandEnergyCard extends HTMLElement {
       ["Prochain changement", this._autoEntity(this._config.next_tariff_change_entity, ["prochain_changement_de_tarif"], "next_tariff_change")],
       ["Type de contrat", this._autoEntity(this._config.contract_entity, ["type_de_contrat"], "contract_type")],
     ].filter((item) => item[1]);
-    if (diagnostics.length) {
+    const tic = this._ticDiagnostic();
+    if (diagnostics.length || tic) {
       const details = this._element("details", undefined, "margin-top:16px");
       details.open = openSections.has("Contrat et diagnostics");
       details.appendChild(this._element("summary", "Contrat et diagnostics",
@@ -1284,6 +1310,16 @@ class LegrandEnergyCard extends HTMLElement {
           "font-size:12px;color:var(--secondary-text-color);margin-bottom:8px"));
         tile.appendChild(this._element("strong", label === "Prochain changement" ? (this._nextTariffChange() || "—") : this._value(id, label.startsWith("Prix ") ? 4 : 2),
           "font-size:16px;overflow-wrap:anywhere"));
+        grid.appendChild(tile);
+      }
+      if (tic) {
+        const tile = this._element("div", undefined,
+          "padding:14px;border:1px solid var(--divider-color);border-radius:12px;background:var(--secondary-background-color,var(--card-background-color))");
+        tile.appendChild(this._element("div", "Liaison TIC",
+          "font-size:12px;color:var(--secondary-text-color);margin-bottom:8px"));
+        tile.appendChild(this._element("strong", tic.label, "font-size:16px"));
+        if (tic.checked) tile.appendChild(this._element("div", "Dernière vérification : " + tic.checked,
+          "font-size:12px;color:var(--secondary-text-color);margin-top:5px"));
         grid.appendChild(tile);
       }
       details.appendChild(grid);

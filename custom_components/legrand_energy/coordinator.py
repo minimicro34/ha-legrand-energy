@@ -41,7 +41,7 @@ from .private_api import (
     LegrandPrivateApiRateLimitError,
 )
 from .tariff_engine import TariffEngine, TariffState
-from .tic_monitor import TicMonitor
+from .tic_monitor import TicMonitor, TicReading
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -87,6 +87,14 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             self._tic_monitor = TicMonitor(
                 self.hass, self.config_entry.entry_id, self.private_api
             )
+
+    def tic_reading(self, module: LegrandModule | None) -> TicReading:
+        """Expose cached TIC diagnostics for the selected physical meter."""
+        if self._tic_monitor is not None and module is not None:
+            home_id = module.home_id or self.api.get_first_home_id()
+            if home_id is not None:
+                return self._tic_monitor.reading(home_id, module.id)
+        return TicReading("unknown", None)
 
     def _services_for_home(
         self, home_id: str

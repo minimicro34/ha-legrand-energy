@@ -11,6 +11,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 
 from custom_components.legrand_energy.binary_sensor import (
     LegrandBinarySensor,
+    LegrandTicBinarySensor,
 )
 from custom_components.legrand_energy.binary_sensor import (
     async_setup_entry as async_setup_binary_sensors,
@@ -37,6 +38,7 @@ from custom_components.legrand_energy.sensor import (
     async_setup_entry as async_setup_sensors,
 )
 from custom_components.legrand_energy.tariff_engine import TariffState
+from custom_components.legrand_energy.tic_monitor import TicReading
 
 
 def _coordinator(hass, modules, *, tariff=None, measurements=None, by_module=None):
@@ -160,8 +162,9 @@ async def test_binary_sensor_setup_and_state(hass) -> None:
         hass, entry, lambda entities: added.extend(entities)
     )
 
-    assert len(added) == 1
+    assert len(added) == 2
     entity = added[0]
+    assert isinstance(added[1], LegrandTicBinarySensor)
     assert isinstance(entity, LegrandBinarySensor)
     assert entity.unique_id == "main_off_peak"
     assert entity.available is True
@@ -324,3 +327,28 @@ def test_entity_device_info_compatibility(
         assert child.device_info.model == "EcoMeter Circuit"
         assert child.device_info.identifiers == {("legrand_energy", "main#0")}
         assert child.device_info.via_device_id == expected_parent
+
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ("connected", True),
+        ("disconnected", False),
+        ("not_detected", False),
+        ("unknown", None),
+    ],
+)
+def test_tic_binary_sensor_is_independent_of_tariff(hass, status, expected):
+    module = LegrandModule(id="main", name="EcoMeter", type="NLE")
+    coordinator = _coordinator(hass, {"main": module})
+    coordinator.tic_reading.return_value = TicReading(status, None)
+    sensor = LegrandTicBinarySensor(coordinator, "main")
+    assert sensor.unique_id == "main_tic_link"
+    assert sensor.available
+    assert sensor.is_on is expected
+    assert sensor.extra_state_attributes == {
+        "tic_status": status,
+        "last_checked": None,
+    }
+    coordinator.tic_reading.assert_called_with(module)

@@ -27,6 +27,8 @@ The format is based on Keep a Changelog.
 - Cover TIC polling and recovery, error backoff and conservative catch-up detection, including preservation of energy totals.
 
 ---
+- Card 1.0.10: expose the cached TIC link diagnostic in the contract and diagnostics section, with the last check time and a native diagnostic connectivity binary sensor per EcoMeter. No additional polling.
+
 
 ## [1.3.9-beta2] - 2026-12-13
 

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import (
@@ -72,6 +74,7 @@ async def async_setup_entry(
             )
             for description in BINARY_SENSOR_DESCRIPTIONS
         )
+        async_add_entities([LegrandTicBinarySensor(coordinator, main_module_id)])
 
 
 class LegrandBinarySensor(LegrandEntity, BinarySensorEntity):
@@ -99,3 +102,35 @@ class LegrandBinarySensor(LegrandEntity, BinarySensorEntity):
     def is_on(self) -> bool | None:
         """Return the binary sensor state."""
         return self.entity_description.value_fn(self.home_data)
+
+
+
+class LegrandTicBinarySensor(LegrandEntity, BinarySensorEntity):
+    """Expose the last valid TIC observation without additional polling."""
+
+    _attr_translation_key = "tic_link"
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self, coordinator: LegrandEnergyCoordinator, module_id: str
+    ) -> None:
+        super().__init__(coordinator, module_id)
+        self._attr_unique_id = f"{module_id}_tic_link"
+
+    @property
+    def is_on(self) -> bool | None:
+        status = self.coordinator.tic_reading(self.module).status
+        if status == "unknown":
+            return None
+        return status == "connected"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        reading = self.coordinator.tic_reading(self.module)
+        return {
+            "tic_status": reading.status,
+            "last_checked": (
+                reading.checked_at.isoformat() if reading.checked_at else None
+            ),
+        }

@@ -138,3 +138,22 @@ async def test_poll_errors_backoff_and_do_not_create_repairs(hass, monkeypatch):
     await monitor.async_poll("other", modules)
     assert api.homestatus.await_count == 2
     assert not monitor._states
+
+
+
+def test_cached_reading_distinguishes_all_four_states_and_expires():
+    state = TicState()
+    assert state.reading(START).status == "unknown"
+    observe(state, False, 0)
+    assert state.reading(START).status == "not_detected"
+    observe(state, True, 5)
+    assert state.reading(START + timedelta(minutes=5)).status == "connected"
+    observe(state, False, 10)
+    assert state.reading(START + timedelta(minutes=10)).status == "disconnected"
+    observe(state, None, 15)
+    assert state.reading(START + timedelta(minutes=15)).status == "unknown"
+    assert state.active
+    observe(state, True, 20)
+    assert state.reading(START + timedelta(minutes=20)).status == "connected"
+    assert state.reading(START + timedelta(minutes=36)).status == "unknown"
+    assert not state.active

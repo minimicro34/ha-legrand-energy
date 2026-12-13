@@ -3,6 +3,9 @@
     "binary_sensor": {
       "off_peak": {
         "name": "Off-peak hours"
+      },
+      "tic_link": {
+        "name": "TIC link"
       }
     },
     "sensor": {

@@ -3,6 +3,9 @@
     "binary_sensor": {
       "off_peak": {
         "name": "Heures creuses"
+      },
+      "tic_link": {
+        "name": "Liaison TIC"
       }
     },
     "sensor": {
