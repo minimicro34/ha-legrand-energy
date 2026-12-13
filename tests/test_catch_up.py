@@ -1,5 +1,6 @@
 """Regression tests for the observed 60.052 kWh catch-up."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -86,8 +87,8 @@ def test_incomplete_or_plausible_evidence_does_not_suppress(case):
     elif case == "unknown_unit":
         selected_contract.power_unit = "unknown"
     elif case == "other_meter":
-        modules["meter#0"].bridge = "other"
-        modules["meter#1"].bridge = "other"
+        modules["meter#0"] = replace(modules["meter#0"], bridge="other")
+        modules["meter#1"] = replace(modules["meter#1"], bridge="other")
     result = catch_up_timestamp(
         modules["meter#5"],
         modules,
@@ -103,6 +104,6 @@ def test_non_total_and_non_electric_modules_unaffected():
     now = START + timedelta(minutes=65)
     result = catch_up_timestamp(modules["meter#0"], modules, points, contract(), now)
     assert result is None
-    modules["meter#5"].fluid_type = FluidType.WATER
+    modules["meter#5"] = replace(modules["meter#5"], fluid_type=FluidType.WATER)
     result = catch_up_timestamp(modules["meter#5"], modules, points, contract(), now)
     assert result is None
