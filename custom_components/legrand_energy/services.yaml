@@ -2,5 +2,17 @@ debug_homestatus:
   name: Debug Home + Control status
   description: >-
     Probe the private Home + Control homestatus endpoint and write a sanitized
-    summary of power- and energy-related fields to the Home Assistant log.
+    summary of response field paths and types to the Home Assistant log.
 
+debug_history:
+  name: Debug historical electricity measurements
+  description: Inspect native interval rows for a single EcoMeter, for up to one day.
+  fields:
+    start:
+      required: true
+      selector:
+        datetime:
+    end:
+      required: true
+      selector:
+        datetime:
