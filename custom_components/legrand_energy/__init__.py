@@ -234,9 +234,7 @@ async def async_setup_entry(
     async def debug_history(call: ServiceCall) -> None:
         """Run an explicit bounded historical measurement probe."""
         try:
-            await coordinator.async_debug_history(
-                call.data["start"], call.data["end"]
-            )
+            await coordinator.async_debug_history(call.data["start"], call.data["end"])
         except ValueError as err:
             raise ServiceValidationError(str(err)) from err
 
