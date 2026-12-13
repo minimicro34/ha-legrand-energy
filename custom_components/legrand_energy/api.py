@@ -298,12 +298,14 @@ class LegrandEnergyApi(BaseApiClient):
         self._homes_data_fetched_at = datetime.now(UTC)
         return data
 
-    async def homestatus(self, home_id: str | None = None) -> dict[str, Any]:
-        """Return home status using the OAuth-authenticated client."""
-        params = {"app_type": "app_magellan"}
-        if home_id is not None:
-            params["home_id"] = home_id
-        return await self._get("homestatus", params=params)
+    async def homestatus(self) -> dict[str, Any]:
+        """Return current home status."""
+        return await self._get(
+            "homestatus",
+            params={
+                "app_type": "app_magellan",
+            },
+        )
 
     async def contracts(self) -> dict[str, Any]:
         """Return energy contracts."""

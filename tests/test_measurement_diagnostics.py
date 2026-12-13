@@ -130,7 +130,10 @@ def test_numeric_row_preserves_missing_and_zero_values() -> None:
     assert numeric_row("not a row") == []
 
 
-@pytest.mark.parametrize("payload", [None, {}, {"body": []}, {"body": {"home": {}}}])
+@pytest.mark.parametrize(
+    "payload",
+    [None, {}, {"body": []}, {"body": {"home": {}}}, {"body": {"home": []}}],
+)
 def test_tic_status_without_modules(payload) -> None:
     assert tic_status(payload) == []
 

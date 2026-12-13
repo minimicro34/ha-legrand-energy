@@ -6,6 +6,19 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.9-beta3] - 2026-12-13
+
+### Changed
+
+- Keep the on-demand TIC diagnostic on the private Home + Control session only, after live comparison confirmed that the OAuth-authenticated response omitted the TIC fields.
+- Remove temporary OAuth comparison code and retain the existing OAuth authentication and normal polling behavior.
+
+### Tests
+
+- Verify connected, disconnected and unknown TIC states, sanitized diagnostics, home isolation, and the absence of OAuth status requests during the private probe.
+
+---
+
 ## [1.3.9-beta2] - 2026-12-13
 
 ### Improved
