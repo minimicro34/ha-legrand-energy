@@ -6,6 +6,36 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.9] - 2026-12-13
+
+### Added
+
+- Monitor the private Home + Control TIC link at most every five minutes per home. Create a native Home Assistant Repair on the first fresh disconnected observation after a previously observed connection, and clear it on the first fresh connected observation. Unknown, stale or failed observations do not create or clear repairs.
+- Expose a native diagnostic connectivity binary sensor for each EcoMeter, with cached TIC status and last check time. Distinguish connected, disconnected, not detected and unknown states without additional cloud requests beyond the TIC monitor.
+- Add the on-demand `legrand_energy.debug_history` action for bounded native electricity interval diagnostics on single-EcoMeter installations, distinguishing zero and missing measurements and reporting source interval durations.
+
+### Improved
+
+- Update the bundled Lovelace card to **1.0.11**. Display the selected EcoMeter's TIC state and last check time in Contract and diagnostics, with theme-aware green, red, neutral and amber status text.
+- Extend the on-demand `legrand_energy.debug_homestatus` action to report response structure and explicitly allowed TIC fields without exposing module identifiers. Retain the private-session probe only after beta testing showed that the OAuth-authenticated response omitted the TIC fields. Leave normal OAuth authentication unchanged.
+
+### Fixed
+
+- Suppress probable catch-up interval-average power when an exceptionally large total reading exceeds both 20 kW and three times the known contract power, following two contiguous zero-total intervals with corroborating aligned circuit consumption. Preserve all measured energy, costs, native history and tariff attribution without redistributing measurements. Incomplete evidence does not establish catch-up.
+
+### Tests
+
+- Cover bounded historical diagnostics, timestamp validation, missing values, six electrical channels, diagnostic redaction and private-only status requests.
+- Cover TIC loss and recovery, never-observed connections, missing or stale status, API error and quota backoff, persistent repair recovery, and coordinator integration with independent home routing.
+- Reproduce the 60.052 kWh catch-up that would otherwise yield 120,104 W; verify preservation of energy, costs and history, recovery of normal power and conservative rejection of invalid or incomplete evidence.
+- Cover native diagnostic sensors and Lovelace meter selection, all four TIC states and theme-aware colors, including unavailable sensor states.
+
+---
+
+[1.3.9]: https://github.com/minimicro34/ha-legrand-energy/compare/v1.3.8...v1.3.9
+
+---
+
 ## [1.3.9-beta3] - 2026-12-13
 
 ### Changed
