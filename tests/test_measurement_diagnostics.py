@@ -13,6 +13,7 @@ from custom_components.legrand_energy.const import DOMAIN
 from custom_components.legrand_energy.helpers.measurement_diagnostics import (
     numeric_row,
     status_structure,
+    tic_status,
 )
 
 
@@ -127,3 +128,55 @@ def test_numeric_row_preserves_missing_and_zero_values() -> None:
         7.0,
     ]
     assert numeric_row("not a row") == []
+
+
+@pytest.mark.parametrize("payload", [None, {}, {"body": []}, {"body": {"home": {}}}])
+def test_tic_status_without_modules(payload) -> None:
+    assert tic_status(payload) == []
+
+
+def test_tic_status_preserves_false_and_filters_circuits() -> None:
+    payload = {
+        "body": {
+            "home": {
+                "modules": [
+                    {
+                        "type": "NLE",
+                        "id": "secret-meter",
+                        "tic_link_state": False,
+                        "tic_version": 2,
+                        "timestamp": 1797161250,
+                    },
+                    {"type": "NLE", "bridge": "secret-meter", "tic_link_state": True},
+                    {"type": "other", "tic_link_state": True},
+                    {
+                        "type": "NLE",
+                        "tic_link_state": True,
+                        "tic_version": 0,
+                        "timestamp": 1797161300,
+                    },
+                    {"type": "NLE", "tic_link_state": "false", "tic_version": True},
+                ]
+            }
+        }
+    }
+    assert tic_status(payload) == [
+        {
+            "meter": 1,
+            "tic_link_state": False,
+            "tic_version": 2,
+            "timestamp": 1797161250,
+        },
+        {
+            "meter": 2,
+            "tic_link_state": True,
+            "tic_version": 0,
+            "timestamp": 1797161300,
+        },
+        {
+            "meter": 3,
+            "tic_link_state": None,
+            "tic_version": None,
+            "timestamp": None,
+        },
+    ]
