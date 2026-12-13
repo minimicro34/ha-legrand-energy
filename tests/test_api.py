@@ -382,3 +382,15 @@ async def test_discovery_ignores_malformed_topology_entries() -> None:
     assert set(modules) == {"meter"}
     assert modules["meter"].name == "meter"
     assert modules["meter"].home_id == "valid"
+
+
+@pytest.mark.asyncio
+async def test_oauth_homestatus_scoped_to_requested_home() -> None:
+    api, _ = _api()
+    api._get = AsyncMock(return_value={"body": {"home": {}}})
+
+    await api.homestatus("home-1")
+
+    api._get.assert_awaited_once_with(
+        "homestatus", params={"app_type": "app_magellan", "home_id": "home-1"}
+    )

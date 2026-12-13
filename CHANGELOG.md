@@ -6,6 +6,21 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.3.9-beta2] - 2026-12-13
+
+### Improved
+
+- Extend the on-demand Home + Control status diagnostic with explicitly allowed TIC link state, TIC version and module timestamp for physical EcoMeters.
+- Compare private-session and OAuth-authenticated status responses for the same home, reporting diagnostic failures independently.
+- Preserve unknown status separately from a disconnected link. Do not expose module identifiers or add scheduled API calls.
+
+### Tests
+
+- Cover connected, disconnected and unknown TIC fields, malformed responses, and exclusion of bridged circuits and unrelated devices.
+- Verify home-scoped OAuth requests, independent error handling, and sanitized comparison of both responses.
+
+---
+
 ## [1.3.9-beta1] - 2026-12-13
 
 ### Added
