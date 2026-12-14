@@ -6,6 +6,42 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.4.0] - 2026-12-15
+
+### Added
+
+- Monitor validated electricity contract changes (tariff option, subscribed power, prices and weekly timetable) during the existing hourly private Home + Control refresh, without additional cloud calls.
+- Persist the latest complete contract and observed revision independently per home and integration entry. Initialize silently and emit `legrand_energy_contract_changed` only on a canonical configuration change, not on normal HP/HC transitions or changes in zone identifiers or ordering.
+- Expose native Off-peak schedule and Contract revision diagnostic sensors, with local weekly windows, previous and current snapshots, and refresh status.
+- Provide optional English and French contract-monitoring blueprints with independently selectable Home Assistant persistent notifications and mobile/custom actions, persistent acknowledgment and localized messages. Add two import buttons and bilingual setup and troubleshooting guides.
+
+### Improved
+
+- Update the bundled Lovelace card to **1.0.12** with weekly off-peak windows and contract-change diagnostics scoped to the selected EcoMeter, including cached/incomplete response indicators.
+- Document the data source, hourly refresh, silent baseline, helper setup, language switching, notification delivery troubleshooting and historical tariff limitations.
+
+### Changed
+
+- Restore the last complete contract and historical observation boundary before the first private API refresh after restart. Retain the cached contract on incomplete responses or temporary transport errors.
+- Preserve the hourly cadence for successful but incomplete responses and existing transport retry behavior.
+- Preserve native energy and Recorder history. Do not reclassify historical points using the new timetable; use native costs and tariff splits where complete, otherwise report unavailable values.
+
+### Tests
+
+- Cover canonical contract comparison, unchanged/incomplete responses, weekly and midnight boundaries, daylight saving transitions, hourly refresh, per-home and per-entry persistence and restart restoration.
+- Cover historical tariff boundaries, native energy and cost preservation, diagnostic sensors and selected-meter card isolation.
+- Exercise both blueprint languages with HA's native schema, all notification-channel combinations, silent initialization, duplicate prevention, localized prices and weekly windows.
+- Maintainer installation: beta2 loaded after restart with unchanged baseline/helper, expected HC tariff at startup, and silent startup and periodic automation checks. Both blueprint languages installed and French editor verified; simulated message rendered and both notification service calls succeeded independently.
+
+### Known limitations
+
+- The weekly timetable comes from Home + Control, not an independent Linky or supplier reading. Seasonal calendars, future effective dates and automatic updates to custom contracts are not established.
+- The observed change time is not a confirmed supplier effective date. Costs and tariff splits may be unavailable across a change when native data is incomplete.
+- Optional notifications may retry or duplicate mobile delivery if acknowledgment fails. Intermediate revisions may be missed while the automation is disabled.
+- A real supplier contract change and uninterrupted real tariff transition have not yet been independently verified on the maintainer's installation; simulated service calls do not establish phone receipt. See the [setup guide and FAQ](docs/contract-monitoring.md).
+
+---
+
 ## [1.4.0-beta2] - 2026-12-14
 
 ### Added
