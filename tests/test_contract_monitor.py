@@ -287,3 +287,72 @@ def test_history_spanning_contract_change_uses_only_native_evidence() -> None:
         )
         == value
     )
+
+
+def test_base_contract_without_timetable() -> None:
+    contract = make_contract()
+    contract.tariff_option = "base"
+    contract.zones = [TariffZone(0, 0.2, "base")]
+    contract.timetable = []
+    snapshot = contract_snapshot(contract)
+    assert snapshot is not None
+    assert off_peak_windows(snapshot) == [[]] * 7
+    assert schedule_label(snapshot) == "—"
+    state = TariffEngine(contract).state_at(datetime(2026, 12, 14, tzinfo=UTC))
+    assert state.price == 0.2
+    assert state.next_change is None
+    contract.zones[0].price_type = "off_peak"
+    assert contract_snapshot(contract) is None
+    with pytest.raises(ValueError, match="timetable is empty"):
+        TariffEngine(contract).state_at(datetime(2026, 12, 14, tzinfo=UTC))
+
+
+def test_parser_rejects_malformed_values() -> None:
+    for key, value in (
+        ("power_threshold", True),
+        ("power_threshold", float("nan")),
+        ("tariff_option", []),
+        ("zones", [{"id": 0, "price": "bad", "price_type": "peak"}]),
+        ("timetable", [{"zone_id": 0, "m_offset": "bad"}]),
+    ):
+        raw = payload()
+        raw["body"]["contracts"][0][key] = value
+        assert parse_contract(raw) is None
+
+
+@pytest.mark.asyncio
+async def test_storage_restores_change_after_restart(hass, hass_storage) -> None:
+    monitor = ContractMonitor(hass, "entry-a")
+    await monitor.async_observe("home", make_contract())
+    await monitor.async_observe("home", make_contract(0.25))
+    record = monitor.reading("home")
+    assert record is not None
+    restarted = ContractMonitor(hass, "entry-a")
+    await restarted.async_observe("home", make_contract(0.25))
+    assert restarted.reading("home") == record
+    other = ContractMonitor(hass, "entry-b")
+    await other.async_observe("home", make_contract(0.25))
+    assert other.reading("home")["change_id"] == "initial"
+
+
+def test_history_accepts_native_single_zone_only_if_total_matches() -> None:
+    now = datetime(2026, 12, 14, 12, tzinfo=UTC)
+    point = EnergyPoint(now, 1000, price=0.2, peak_energy=1000, tariff="HP")
+    MeasurementProcessor.apply_tariffs(
+        points=[point], tariff_engine=None, observed_change=now
+    )
+    assert point.tariff is None
+    start = now.replace(hour=0)
+    value = LegrandMeasurements(energy_today=1)
+    result = MeasurementProcessor.protect_contract_history(
+        value, [point], now, start, start, start, start
+    )
+    assert result.energy_peak_today == 1
+    assert result.energy_off_peak_today == 0
+    point.peak_energy = 900
+    point.price = float("nan")
+    result = MeasurementProcessor.protect_contract_history(
+        value, [point], now, start, start, start, start
+    )
+    assert result.energy_peak_today is None
+    assert result.cost_today is None

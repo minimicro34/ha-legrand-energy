@@ -111,6 +111,15 @@ class ContractService:
         if not self.fresh and contract_snapshot(self._contract) is not None:
             self._backoff.record_failure(self.last_checked)
             return self._contract
+        if (
+            contract is not None
+            and isinstance(contract, Contract)
+            and contract.zones
+            and contract.timetable
+            and not self.fresh
+        ):
+            # A malformed nonempty schedule must not drive tariff calculations.
+            contract = None
 
         self._contract = contract
         self._last_update = dt_util.now()

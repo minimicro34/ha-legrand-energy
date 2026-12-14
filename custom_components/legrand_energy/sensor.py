@@ -458,9 +458,7 @@ GLOBAL_SENSOR_DESCRIPTIONS: tuple[LegrandSensorDescription, ...] = (
             if (snapshot := contract_snapshot(data.contract)) is not None
             else None
         ),
-        available_fn=lambda data, _module: (
-            contract_snapshot(data.contract) is not None
-        ),
+        available_fn=lambda data, _module: contract_snapshot(data.contract) is not None,
         attributes_fn=lambda data, _module: (
             {
                 "off_peak_by_weekday": off_peak_windows(snapshot),

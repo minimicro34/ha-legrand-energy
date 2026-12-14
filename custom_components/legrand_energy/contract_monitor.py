@@ -44,7 +44,6 @@ def contract_snapshot(contract: Contract | None) -> dict[str, Any] | None:
         or not _nonempty_string(contract.tariff)
         or not _nonempty_string(contract.tariff_option)
         or not contract.zones
-        or not contract.timetable
     ):
         return None
     zones: dict[int, tuple[str, float]] = {}
@@ -67,10 +66,22 @@ def contract_snapshot(contract: Contract | None) -> dict[str, Any] | None:
         ):
             return None
         value = zones[period.zone_id]
-        if period.minute_offset in transitions:
-            if transitions[period.minute_offset] != value:
-                return None
+        if (
+            period.minute_offset in transitions
+            and transitions[period.minute_offset] != value
+        ):
+            return None
         transitions[period.minute_offset] = value
+    if not transitions:
+        # A base contract with one explicit non-HC price is unambiguous.
+        # Do not infer a timetable for any other tariff option.
+        if (
+            contract.tariff_option != "base"
+            or len(zones) != 1
+            or next(iter(zones.values()))[0] not in {"base", "peak"}
+        ):
+            return None
+        transitions[0] = next(iter(zones.values()))
     ordered = sorted(transitions.items())
     # Canonicalize redundant transitions and zone IDs; preserve the weekly wrap.
     effective = [

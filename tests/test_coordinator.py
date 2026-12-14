@@ -20,7 +20,11 @@ from custom_components.legrand_energy.models import (
     LegrandModule,
     LegrandProjections,
 )
-from custom_components.legrand_energy.models.contract import Contract
+from custom_components.legrand_energy.models.contract import (
+    Contract,
+    TariffPeriod,
+    TariffZone,
+)
 from custom_components.legrand_energy.private_api import (
     LegrandPrivateApiAuthenticationError,
     LegrandPrivateApiError,
@@ -839,3 +843,52 @@ def test_tic_monitor_without_private_session_or_home(hass) -> None:
     coordinator.enable_tic_monitor()
     assert coordinator.tic_reading(module).status == "unknown"
     coordinator.api.homestatus.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_contract_observation_uses_existing_refresh(hass, legacy) -> None:
+    coordinator = _coordinator(hass)
+    module = LegrandModule(
+        id="main", name="EcoMeter", type="NLE", home_id=None if legacy else "home"
+    )
+    coordinator._module_service.async_get = AsyncMock(return_value={"main": module})
+    coordinator.api.get_first_home_id.return_value = "home" if legacy else None
+    if legacy:
+        contracts = coordinator._contract_service
+        measurements = coordinator._measurement_service
+    else:
+        contracts, measurements = coordinator._services_for_home("home")
+    measurements.async_get_all = AsyncMock(return_value=(None, {}, {}, {}, None))
+    contract = Contract(
+        id="private-id",
+        type="electricity",
+        tariff="custom",
+        tariff_option="base",
+        power_threshold=6,
+        power_unit="kVA",
+        peak_price=0.2,
+        off_peak_price=None,
+        zones=[TariffZone(0, 0.2, "peak")],
+        timetable=[TariffPeriod(0, 0)],
+    )
+    contracts.async_get = AsyncMock(return_value=contract)
+    contracts.fresh = True
+    contracts.response_status = "valid"
+    coordinator.data = await coordinator._async_update_data()
+    first = coordinator.contract_reading(module)
+    assert first["change_id"] == "initial"
+    assert coordinator.contract_reading(None) is None
+    assert measurements.contract_boundary is None
+    contracts.fresh = False
+    contract.power_threshold = 9
+    coordinator.data = await coordinator._async_update_data()
+    assert coordinator.contract_reading(module) == first
+    contracts.fresh = True
+    coordinator.data = await coordinator._async_update_data()
+    changed = coordinator.contract_reading(module)
+    assert changed["previous"]["power"] == 6
+    assert changed["current"]["power"] == 9
+    assert measurements.contract_boundary is not None
+    assert contracts.async_get.await_count == 3
+    assert measurements.async_get_all.await_count == 3

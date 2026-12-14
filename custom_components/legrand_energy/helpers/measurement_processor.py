@@ -5,6 +5,7 @@ from __future__ import annotations
 from calendar import isleap, monthrange
 from dataclasses import replace
 from datetime import datetime
+from math import isfinite
 
 from homeassistant.util import dt as dt_util
 
@@ -32,13 +33,15 @@ class MeasurementProcessor:
         observed_change: datetime | None = None,
     ) -> None:
         """Assign HP or HC tariff to every measurement point."""
-        if tariff_engine is None:
+        if tariff_engine is None and observed_change is None:
             return
 
         for point in points:
             if observed_change is not None and point.timestamp <= observed_change:
                 point.tariff = None
                 point.zone_id = None
+                continue
+            if tariff_engine is None:
                 continue
             try:
                 state = tariff_engine.state_at(dt_util.as_local(point.timestamp))
@@ -71,16 +74,23 @@ class MeasurementProcessor:
             selected = [point for point in points if point.timestamp >= start]
             changes[f"cost_{name}"] = (
                 sum(point.price or 0.0 for point in selected)
-                if selected and all(point.price is not None for point in selected)
+                if selected
+                and all(
+                    point.price is not None and isfinite(point.price)
+                    for point in selected
+                )
                 else None
             )
             if name == "today":
                 complete = bool(selected) and all(
-                    point.peak_energy is not None
-                    and point.off_peak_energy is not None
-                    and point.peak_energy >= 0
-                    and point.off_peak_energy >= 0
-                    and abs(point.peak_energy + point.off_peak_energy - point.energy)
+                    (point.peak_energy is not None or point.off_peak_energy is not None)
+                    and (point.peak_energy or 0.0) >= 0
+                    and (point.off_peak_energy or 0.0) >= 0
+                    and abs(
+                        (point.peak_energy or 0.0)
+                        + (point.off_peak_energy or 0.0)
+                        - point.energy
+                    )
                     < 0.01
                     for point in selected
                 )

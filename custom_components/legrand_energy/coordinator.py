@@ -98,9 +98,7 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                 return self._tic_monitor.reading(home_id, module.id)
         return TicReading("unknown", None)
 
-    def contract_reading(
-        self, module: LegrandModule | None
-    ) -> dict[str, Any] | None:
+    def contract_reading(self, module: LegrandModule | None) -> dict[str, Any] | None:
         """Return the monitored contract and cache status for the selected home."""
         if module is None:
             return None
