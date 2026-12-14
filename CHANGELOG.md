@@ -31,14 +31,14 @@ The format is based on Keep a Changelog.
 - Cover canonical contract comparison, unchanged/incomplete responses, weekly and midnight boundaries, daylight saving transitions, hourly refresh, per-home and per-entry persistence and restart restoration.
 - Cover historical tariff boundaries, native energy and cost preservation, diagnostic sensors and selected-meter card isolation.
 - Exercise both blueprint languages with HA's native schema, all notification-channel combinations, silent initialization, duplicate prevention, localized prices and weekly windows.
-- Maintainer installation: beta2 loaded after restart with unchanged baseline/helper, expected HC tariff at startup, and silent startup and periodic automation checks. Both blueprint languages installed and French editor verified; simulated message rendered and both notification service calls succeeded independently.
+- Maintainer installation: beta2 loaded after restart with unchanged baseline/helper, expected HC tariff at startup, and silent startup and periodic automation checks. Both blueprint languages installed and French editor verified; simulated message rendered, both notification service calls succeeded independently, and the maintainer confirmed the notification test.
 
 ### Known limitations
 
 - The weekly timetable comes from Home + Control, not an independent Linky or supplier reading. Seasonal calendars, future effective dates and automatic updates to custom contracts are not established.
 - The observed change time is not a confirmed supplier effective date. Costs and tariff splits may be unavailable across a change when native data is incomplete.
 - Optional notifications may retry or duplicate mobile delivery if acknowledgment fails. Intermediate revisions may be missed while the automation is disabled.
-- A real supplier contract change and uninterrupted real tariff transition have not yet been independently verified on the maintainer's installation; simulated service calls do not establish phone receipt. See the [setup guide and FAQ](docs/contract-monitoring.md).
+- A real supplier contract change and uninterrupted real tariff transition have not yet been independently verified on the maintainer's installation; the notification delivery test used simulated data and did not modify the real contract. See the [setup guide and FAQ](docs/contract-monitoring.md).
 
 ---
 
