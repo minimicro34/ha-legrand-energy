@@ -25,6 +25,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
+from .contract_monitor import contract_snapshot, off_peak_windows, schedule_label
 from .coordinator import LegrandEnergyCoordinator
 from .entity import LegrandEntity, get_main_module_ids
 from .models import (
@@ -447,6 +448,31 @@ GLOBAL_SENSOR_DESCRIPTIONS: tuple[LegrandSensorDescription, ...] = (
         unit=UnitOfPower.WATT,
         state_class=SensorStateClass.MEASUREMENT,
         precision=0,
+    ),
+    LegrandSensorDescription(
+        key="off_peak_schedule",
+        translation_key="off_peak_schedule",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data, _module: (
+            schedule_label(snapshot)
+            if (snapshot := contract_snapshot(data.contract)) is not None
+            else None
+        ),
+        available_fn=lambda data, _module: contract_snapshot(data.contract) is not None,
+        attributes_fn=lambda data, _module: (
+            {
+                "off_peak_by_weekday": off_peak_windows(snapshot),
+                "contract": snapshot,
+            }
+            if (snapshot := contract_snapshot(data.contract)) is not None
+            else None
+        ),
+    ),
+    LegrandSensorDescription(
+        key="contract_revision",
+        translation_key="contract_revision",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda _data, _module: None,
     ),
     LegrandSensorDescription(
         key="contract_option",
@@ -942,6 +968,9 @@ class LegrandSensor(LegrandEntity, SensorEntity):
     @property
     def native_value(self) -> SensorValue:
         """Return the native sensor value."""
+        if self.entity_description.key == "contract_revision":
+            record = self.coordinator.contract_reading(self.module)
+            return str(record["change_id"]) if record is not None else None
         return self.entity_description.value_fn(
             self.home_data,
             self.module,
@@ -950,6 +979,11 @@ class LegrandSensor(LegrandEntity, SensorEntity):
     @property
     def available(self) -> bool:
         """Return whether the sensor is available."""
+        if self.entity_description.key == "contract_revision":
+            return (
+                super().available
+                and self.coordinator.contract_reading(self.module) is not None
+            )
         return super().available and self.entity_description.available_fn(
             self.home_data,
             self.module,
@@ -958,6 +992,8 @@ class LegrandSensor(LegrandEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> Mapping[str, Any] | None:
         """Return additional state attributes."""
+        if self.entity_description.key == "contract_revision":
+            return self.coordinator.contract_reading(self.module)
         attributes_fn = self.entity_description.attributes_fn
         if attributes_fn is None:
             return None

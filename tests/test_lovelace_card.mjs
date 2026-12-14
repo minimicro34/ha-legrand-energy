@@ -119,7 +119,7 @@ test("auto-discovers period and contract sensors for the selected EcoMeter", () 
   }};
   assert.equal(card._autoEntity(null, ["puissance_souscrite"]), prefix + "puissance_souscrite");
   assert.equal(card.children[0].children[0].children.at(-2).children[0].textContent, "Contrat et diagnostics");
-  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.11");
+  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.12");
   for (const [period, suffix] of [["week", "energie"], ["month", "energie_2"], ["year", "energie_3"]]) {
     card._period = period;
     assert.equal(card._periodEntity(), prefix + suffix);
@@ -1107,6 +1107,63 @@ test("TIC diagnostic renders theme-aware colors for every status", () => {
     assert.equal(tile.children[1].textContent, label);
     assert.equal(tile.children[1].style.cssText, "font-size:16px;color:" + color);
     assert.equal(card.children[0].children[0].children.at(-1).textContent,
-      "Version de la carte : 1.0.11");
+      "Version de la carte : 1.0.12");
   }
+});
+
+
+test("contract schedule follows the selected meter", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.a" });
+  card._registry = Object.fromEntries([
+    ["sensor.a", "a_energy_today", "entry"],
+    ["sensor.b", "b_energy_today", "entry"],
+    ["sensor.a_schedule", "a_off_peak_schedule", "entry"],
+    ["sensor.b_schedule", "b_off_peak_schedule", "entry"],
+  ].map(([entity_id, unique_id, config_entry_id]) => [entity_id, {
+    entity_id, unique_id, config_entry_id, platform: "legrand_energy",
+  }]));
+  card._hass = { states: {
+    "sensor.a": { state: "1" },
+    "sensor.b": { state: "2" },
+    "sensor.a_schedule": { state: "00:04–05:34" },
+    "sensor.b_schedule": { state: "22:00–06:00" },
+  }};
+  card._render();
+  assert.match(JSON.stringify(card.children), /00:04–05:34/);
+  card._selectMeter("sensor.b");
+  assert.match(JSON.stringify(card.children), /22:00–06:00/);
+});
+
+
+test("contract diagnostics render variable weekdays and reject another entry", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.energy" });
+  card._registry = {
+    "sensor.energy": { unique_id: "meter_energy_today", config_entry_id: "entry" },
+    "sensor.schedule": { entity_id: "sensor.schedule", platform: "legrand_energy",
+      unique_id: "meter_off_peak_schedule", config_entry_id: "entry" },
+    "sensor.other": { entity_id: "sensor.other", platform: "legrand_energy",
+      unique_id: "meter_off_peak_schedule", config_entry_id: "other" },
+    "sensor.revision": { entity_id: "sensor.revision", platform: "legrand_energy",
+      unique_id: "meter_contract_revision", config_entry_id: "entry" },
+  };
+  card._hass = { states: {
+    "sensor.energy": { state: "1" },
+    "sensor.schedule": { state: "weekly", attributes: {
+      off_peak_by_weekday: [["00:00–06:00"], [], [], [], [], [], ["22:00–24:00"]],
+    }},
+    "sensor.other": { state: "WRONG" },
+    "sensor.revision": { state: "initial", attributes: { response_status: "valid" } },
+  }};
+  card._render();
+  const rendered = JSON.stringify(card.children);
+  assert.match(rendered, /Lun : 00:00–06:00/);
+  assert.match(rendered, /Dim : 22:00–24:00/);
+  assert.doesNotMatch(rendered, /WRONG/);
+  assert.match(rendered, /Aucun changement détecté/);
+  card._hass.states["sensor.revision"].attributes.response_status = "incomplete";
+  assert.equal(card._contractStatus(), "Dernier contrat valide (cache)");
+  card._hass.states["sensor.schedule"].state = "unavailable";
+  assert.equal(card._contractSchedule()[0], "—");
 });

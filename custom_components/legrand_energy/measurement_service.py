@@ -53,6 +53,7 @@ class MeasurementService:
         """Initialize the measurement service."""
         self._private_api = private_api
 
+        self.contract_boundary: datetime | None = None
         self._historical_points_by_module: dict[str, list[EnergyPoint]] = {}
         self._historical_cache_date: date | None = None
         self._today_points_by_module: dict[str, list[EnergyPoint]] = {}
@@ -334,6 +335,7 @@ class MeasurementService:
                 MeasurementProcessor.apply_tariffs(
                     points=points,
                     tariff_engine=tariff_engine,
+                    observed_change=self.contract_boundary,
                 )
 
                 today_points = MeasurementProcessor.points_since(
@@ -479,6 +481,21 @@ class MeasurementService:
                 water_measurements_by_module[module_id] = fluid_measurements
             else:
                 gas_measurements_by_module[module_id] = fluid_measurements
+
+        if self.contract_boundary is not None:
+            for module_id, value in measurements_by_module.items():
+                points = points_by_module.get(module_id, [])
+                measurements_by_module[module_id] = (
+                    MeasurementProcessor.protect_contract_history(
+                        value,
+                        points,
+                        self.contract_boundary,
+                        today_start,
+                        week_start,
+                        month_start,
+                        year_start,
+                    )
+                )
 
         if contract is None or tariff_engine is None:
             for module_id, value in measurements_by_module.items():

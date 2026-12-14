@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from calendar import isleap, monthrange
+from dataclasses import replace
 from datetime import datetime
+from math import isfinite
 
 from homeassistant.util import dt as dt_util
 
@@ -28,12 +30,19 @@ class MeasurementProcessor:
         *,
         points: list[EnergyPoint],
         tariff_engine: TariffEngine | None,
+        observed_change: datetime | None = None,
     ) -> None:
         """Assign HP or HC tariff to every measurement point."""
-        if tariff_engine is None:
+        if tariff_engine is None and observed_change is None:
             return
 
         for point in points:
+            if observed_change is not None and point.timestamp <= observed_change:
+                point.tariff = None
+                point.zone_id = None
+                continue
+            if tariff_engine is None:
+                continue
             try:
                 state = tariff_engine.state_at(dt_util.as_local(point.timestamp))
             except ValueError:
@@ -41,6 +50,79 @@ class MeasurementProcessor:
 
             point.tariff = "HC" if state.is_off_peak else "HP"
             point.zone_id = state.zone_id
+
+    @staticmethod
+    def protect_contract_history(
+        value: LegrandMeasurements,
+        points: list[EnergyPoint],
+        boundary: datetime,
+        today_start: datetime,
+        week_start: datetime,
+        month_start: datetime,
+        year_start: datetime,
+    ) -> LegrandMeasurements:
+        """Do not reprice or reclassify periods spanning an unknown effective date."""
+        changes: dict[str, float | None] = {}
+        for name, start in (
+            ("today", today_start),
+            ("week", week_start),
+            ("month", month_start),
+            ("year", year_start),
+        ):
+            if start > boundary:
+                continue
+            selected = [point for point in points if point.timestamp >= start]
+            changes[f"cost_{name}"] = (
+                sum(point.price or 0.0 for point in selected)
+                if selected
+                and all(
+                    point.price is not None and isfinite(point.price)
+                    for point in selected
+                )
+                else None
+            )
+            if name == "today":
+                complete = bool(selected) and all(
+                    (point.peak_energy is not None or point.off_peak_energy is not None)
+                    and (point.peak_energy or 0.0) >= 0
+                    and (point.off_peak_energy or 0.0) >= 0
+                    and abs(
+                        (point.peak_energy or 0.0)
+                        + (point.off_peak_energy or 0.0)
+                        - point.energy
+                    )
+                    < 0.01
+                    for point in selected
+                )
+                changes.update(
+                    energy_peak_today=(
+                        sum(point.peak_energy or 0.0 for point in selected) / 1000
+                        if complete
+                        else None
+                    ),
+                    energy_off_peak_today=(
+                        sum(point.off_peak_energy or 0.0 for point in selected) / 1000
+                        if complete
+                        else None
+                    ),
+                    cost_peak_today=None,
+                    cost_off_peak_today=None,
+                )
+        return replace(
+            value,
+            cost_today=changes.get("cost_today", value.cost_today),
+            cost_week=changes.get("cost_week", value.cost_week),
+            cost_month=changes.get("cost_month", value.cost_month),
+            cost_year=changes.get("cost_year", value.cost_year),
+            energy_peak_today=changes.get("energy_peak_today", value.energy_peak_today),
+            energy_off_peak_today=changes.get(
+                "energy_off_peak_today", value.energy_off_peak_today
+            ),
+            cost_peak_today=changes.get("cost_peak_today", value.cost_peak_today),
+            cost_off_peak_today=changes.get(
+                "cost_off_peak_today", value.cost_off_peak_today
+            ),
+        )
 
     @classmethod
     def build_measurements(

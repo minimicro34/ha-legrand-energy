@@ -29,6 +29,11 @@ from custom_components.legrand_energy.models import (
     LegrandMeasurements,
     LegrandModule,
 )
+from custom_components.legrand_energy.models.contract import (
+    Contract,
+    TariffPeriod,
+    TariffZone,
+)
 from custom_components.legrand_energy.sensor import (
     GLOBAL_SENSOR_DESCRIPTIONS,
     MODULE_SENSOR_DESCRIPTIONS,
@@ -351,3 +356,50 @@ def test_tic_binary_sensor_is_independent_of_tariff(hass, status, expected):
         "last_checked": None,
     }
     coordinator.tic_reading.assert_called_with(module)
+
+
+def test_contract_diagnostics_expose_only_selected_home(hass) -> None:
+    module = LegrandModule(id="main", name="EcoMeter", type="NLE", home_id="home")
+    coordinator = _coordinator(hass, {"main": module})
+    descriptions = {desc.key: desc for desc in GLOBAL_SENSOR_DESCRIPTIONS}
+    schedule = LegrandSensor(coordinator, "main", descriptions["off_peak_schedule"])
+    revision = LegrandSensor(coordinator, "main", descriptions["contract_revision"])
+    coordinator.contract_reading.return_value = None
+    assert not schedule.available
+    assert schedule.native_value is None
+    assert schedule.extra_state_attributes is None
+    assert not revision.available
+    assert revision.native_value is None
+    assert revision.extra_state_attributes is None
+    contract = Contract(
+        id="private-id",
+        type="electricity",
+        tariff="custom",
+        tariff_option="peak_and_off_peak",
+        power_threshold=6,
+        power_unit="kVA",
+        peak_price=0.2,
+        off_peak_price=0.1,
+        zones=[TariffZone(0, 0.2, "peak"), TariffZone(1, 0.1, "off_peak")],
+        timetable=[
+            TariffPeriod(zone, day * 1440 + minute)
+            for day in range(7)
+            for zone, minute in [(1, 0), (0, 480)]
+        ],
+    )
+    coordinator.data = LegrandEnergyData(
+        modules={"main": module},
+        homes={"home": LegrandEnergyData(modules={"main": module}, contract=contract)},
+    )
+    record = {"change_id": "initial", "response_status": "valid"}
+    coordinator.contract_reading.return_value = record
+    assert schedule.available
+    assert schedule.native_value == "00:00–08:00"
+    assert (
+        schedule.extra_state_attributes["off_peak_by_weekday"] == [["00:00–08:00"]] * 7
+    )
+    assert "private-id" not in repr(schedule.extra_state_attributes)
+    assert revision.available
+    assert revision.native_value == "initial"
+    assert revision.extra_state_attributes == record
+    coordinator.contract_reading.assert_called_with(module)

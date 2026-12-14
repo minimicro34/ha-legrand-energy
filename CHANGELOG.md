@@ -6,6 +6,18 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.4.0-beta1] - 2026-12-14
+
+### Added
+
+- Expose weekly off-peak schedules and persist canonical contract changes per home. Provide an optional notification blueprint and card 1.0.12 schedule display.
+
+### Changed
+
+- Retain the last complete contract on incomplete responses and restore it before the first refresh after restart; distinguish valid and incomplete refreshes without increasing the hourly request cadence.
+- Protect historical tariff attribution and cost fallback after observed contract changes, retaining native data.
+- No additional cloud calls. Seasonal API fields and effective dates still require real hardware investigation.
+
 ## [1.3.9] - 2026-12-13
 
 ### Added

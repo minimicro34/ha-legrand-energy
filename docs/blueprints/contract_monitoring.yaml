@@ -1,0 +1,101 @@
+blueprint:
+  name: Legrand Energy - Contract monitoring
+  description: >-
+    Notify about validated changes to the electricity contract, not normal HP/HC
+    transitions. Select one Contract revision sensor and a dedicated persistent
+    input_text helper (maximum length at least 32, no initial value).
+    Custom actions can use contract_title, contract_message and change_id.
+  domain: automation
+  author: minimicro34
+  source_url: https://github.com/minimicro34/ha-legrand-energy/blob/main/docs/blueprints/contract_monitoring.yaml
+  homeassistant:
+    min_version: "2026.11.0"
+  input:
+    revision_sensor:
+      name: EcoMeter contract revision sensor
+      selector:
+        entity:
+          filter:
+            - integration: legrand_energy
+              domain: sensor
+    last_notification:
+      name: Persistent last notification helper
+      selector:
+        entity:
+          filter:
+            - domain: input_text
+    persistent_notification:
+      name: Home Assistant persistent notification
+      default: true
+      selector:
+        boolean:
+    mobile_notifications:
+      name: Enable mobile or other custom actions
+      default: false
+      selector:
+        boolean:
+    notification_actions:
+      name: Mobile notification actions
+      description: Add Companion app notifications with message "{{ contract_message }}" and title "{{ contract_title }}".
+      default: []
+      selector:
+        action:
+mode: queued
+max: 5
+triggers:
+  - trigger: state
+    entity_id: !input revision_sensor
+    not_to:
+      - unavailable
+      - unknown
+      - initial
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: "/5"
+actions:
+  - variables:
+      revision_entity: !input revision_sensor
+      notification_helper: !input last_notification
+      change_id: "{{ states(revision_entity) }}"
+      previous_contract: "{{ state_attr(revision_entity, 'previous') }}"
+      current_contract: "{{ state_attr(revision_entity, 'current') }}"
+      previous_off_peak: "{{ state_attr(revision_entity, 'previous_off_peak') }}"
+      current_off_peak: "{{ state_attr(revision_entity, 'current_off_peak') }}"
+  - condition: template
+    value_template: >-
+      {{ change_id not in ['unknown', 'unavailable', 'initial', 'none', '']
+         and has_value(notification_helper)
+         and change_id != states(notification_helper)
+         and previous_contract is mapping and current_contract is mapping }}
+  - variables:
+      contract_title: "Legrand Energy - Electricity contract changed"
+      contract_message: >-
+        {% for key in ['option', 'tariff', 'power', 'power_unit', 'prices']
+           if previous_contract.get(key) != current_contract.get(key) %}
+        {{ key }}: {{ previous_contract.get(key) }} → {{ current_contract.get(key) }}
+        {% endfor %}
+        {% if previous_off_peak is sequence and current_off_peak is sequence
+           and previous_off_peak != current_off_peak %}
+        Off-peak schedule (local time):
+        {% for day in range(7) if previous_off_peak[day] != current_off_peak[day] %}
+        {{ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day] }}:
+        {{ previous_off_peak[day] | join(' / ') or '—' }} →
+        {{ current_off_peak[day] | join(' / ') or '—' }}
+        {% endfor %}
+        {% elif previous_contract.get('timetable') != current_contract.get('timetable') %}
+        Tariff timetable changed.
+        {% endif %}
+  - action: persistent_notification.create
+    enabled: !input persistent_notification
+    data:
+      notification_id: "{{ revision_entity }}_{{ change_id }}"
+      title: "{{ contract_title }}"
+      message: "{{ contract_message }}"
+  - sequence: !input notification_actions
+    enabled: !input mobile_notifications
+  - action: input_text.set_value
+    target:
+      entity_id: !input last_notification
+    data:
+      value: "{{ change_id }}"

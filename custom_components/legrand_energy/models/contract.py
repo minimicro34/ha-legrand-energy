@@ -31,7 +31,7 @@ class Contract:
     tariff: str
     tariff_option: str
 
-    power_threshold: int
+    power_threshold: int | float
     power_unit: str
 
     peak_price: float | None
