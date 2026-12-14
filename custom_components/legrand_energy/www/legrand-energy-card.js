@@ -172,6 +172,49 @@ class LegrandEnergyCard extends HTMLElement {
     return indicator;
   }
 
+  _contractEntity(key) {
+    const registry = this._registry || this._hass?.entities;
+    const anchor = registry?.[this._config?.entity];
+    if (!anchor?.unique_id?.endsWith("_energy_today")) return null;
+    const moduleId = anchor.unique_id.slice(0, -"_energy_today".length);
+    const matches = Object.values(registry).filter((entry) =>
+      entry.platform === "legrand_energy" &&
+      entry.config_entry_id === anchor.config_entry_id &&
+      entry.unique_id === moduleId + "_" + key &&
+      this._hass?.states?.[entry.entity_id]
+    );
+    return matches.length === 1 ? this._hass.states[matches[0].entity_id] : null;
+  }
+
+  _contractSchedule() {
+    const state = this._contractEntity("off_peak_schedule");
+    if (!state) return null;
+    if (["unknown", "unavailable"].includes(state.state)) return ["—"];
+    const days = state.attributes?.off_peak_by_weekday;
+    if (state.state !== "weekly" || !Array.isArray(days) || days.length !== 7) {
+      return [state.state === "weekly" ? "Calendrier hebdomadaire" : state.state];
+    }
+    const names = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+    return days.map((ranges, index) =>
+      names[index] + " : " + (Array.isArray(ranges) && ranges.length ? ranges.join(" · ") : "—"));
+  }
+
+  _contractStatus() {
+    const state = this._contractEntity("contract_revision");
+    if (!state) return null;
+    if (["unknown", "unavailable"].includes(state.state)) return "État inconnu";
+    if (state.attributes?.response_status !== "valid") return "Dernier contrat valide (cache)";
+    if (state.state === "initial") return "Aucun changement détecté";
+    const raw = state.attributes?.observed_at;
+    const date = raw ? new Date(raw) : null;
+    return date && Number.isFinite(date.getTime())
+      ? "Changement détecté : " + new Intl.DateTimeFormat(
+          this._hass?.locale?.language || "fr-FR",
+          { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" },
+        ).format(date)
+      : "Changement détecté";
+  }
+
   _ticDiagnostic() {
     const registry = this._registry || this._hass?.entities;
     const anchor = registry?.[this._config?.entity];
@@ -1297,11 +1340,12 @@ class LegrandEnergyCard extends HTMLElement {
       ["Prix heures pleines", this._autoEntity(this._config.peak_price_entity, ["prix_heures_pleines"], "peak_price")],
       ["Prix heures creuses", this._autoEntity(this._config.offpeak_price_entity, ["prix_heures_creuses"], "off_peak_price")],
       ["Prochain changement", this._autoEntity(this._config.next_tariff_change_entity, ["prochain_changement_de_tarif"], "next_tariff_change")],
-      ["Plages heures creuses", this._autoEntity(null, ["plages_heures_creuses"], "off_peak_schedule")],
       ["Type de contrat", this._autoEntity(this._config.contract_entity, ["type_de_contrat"], "contract_type")],
     ].filter((item) => item[1]);
     const tic = this._ticDiagnostic();
-    if (diagnostics.length || tic) {
+    const schedule = this._contractSchedule();
+    const contractStatus = this._contractStatus();
+    if (diagnostics.length || tic || schedule || contractStatus) {
       const details = this._element("details", undefined, "margin-top:16px");
       details.open = openSections.has("Contrat et diagnostics");
       details.appendChild(this._element("summary", "Contrat et diagnostics",
@@ -1316,6 +1360,21 @@ class LegrandEnergyCard extends HTMLElement {
         tile.appendChild(this._element("strong", label === "Prochain changement" ? (this._nextTariffChange() || "—") : this._value(id, label.startsWith("Prix ") ? 4 : 2),
           "font-size:16px;overflow-wrap:anywhere"));
         grid.appendChild(tile);
+      }
+      if (schedule || contractStatus) {
+        for (const [label, lines] of [
+          ["Plages heures creuses", schedule],
+          ["Surveillance du contrat", contractStatus ? [contractStatus] : null],
+        ]) {
+          if (!lines) continue;
+          const tile = this._element("div", undefined,
+            "padding:14px;border:1px solid var(--divider-color);border-radius:12px;background:var(--secondary-background-color,var(--card-background-color))");
+          tile.appendChild(this._element("div", label,
+            "font-size:12px;color:var(--secondary-text-color);margin-bottom:8px"));
+          for (const line of lines) tile.appendChild(this._element("div", line,
+            "font-size:14px;overflow-wrap:anywhere"));
+          grid.appendChild(tile);
+        }
       }
       if (tic) {
         const tile = this._element("div", undefined,

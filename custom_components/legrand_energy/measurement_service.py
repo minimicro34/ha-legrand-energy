@@ -487,8 +487,13 @@ class MeasurementService:
                 points = points_by_module.get(module_id, [])
                 measurements_by_module[module_id] = (
                     MeasurementProcessor.protect_contract_history(
-                        value, points, self.contract_boundary,
-                        today_start, week_start, month_start, year_start,
+                        value,
+                        points,
+                        self.contract_boundary,
+                        today_start,
+                        week_start,
+                        month_start,
+                        year_start,
                     )
                 )
 

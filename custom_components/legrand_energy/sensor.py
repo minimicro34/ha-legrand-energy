@@ -458,9 +458,14 @@ GLOBAL_SENSOR_DESCRIPTIONS: tuple[LegrandSensorDescription, ...] = (
             if (snapshot := contract_snapshot(data.contract)) is not None
             else None
         ),
-        available_fn=lambda data, _module: contract_snapshot(data.contract) is not None,
+        available_fn=lambda data, _module: (
+            contract_snapshot(data.contract) is not None
+        ),
         attributes_fn=lambda data, _module: (
-            {"off_peak_by_weekday": off_peak_windows(snapshot), "contract": snapshot}
+            {
+                "off_peak_by_weekday": off_peak_windows(snapshot),
+                "contract": snapshot,
+            }
             if (snapshot := contract_snapshot(data.contract)) is not None
             else None
         ),
@@ -977,7 +982,10 @@ class LegrandSensor(LegrandEntity, SensorEntity):
     def available(self) -> bool:
         """Return whether the sensor is available."""
         if self.entity_description.key == "contract_revision":
-            return super().available and self.coordinator.contract_reading(self.module) is not None
+            return (
+                super().available
+                and self.coordinator.contract_reading(self.module) is not None
+            )
         return super().available and self.entity_description.available_fn(
             self.home_data,
             self.module,

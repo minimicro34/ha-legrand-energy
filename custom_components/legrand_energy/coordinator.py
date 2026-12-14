@@ -98,7 +98,9 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                 return self._tic_monitor.reading(home_id, module.id)
         return TicReading("unknown", None)
 
-    def contract_reading(self, module: LegrandModule | None) -> dict[str, Any] | None:
+    def contract_reading(
+        self, module: LegrandModule | None
+    ) -> dict[str, Any] | None:
         """Return the monitored contract and cache status for the selected home."""
         if module is None:
             return None
@@ -118,7 +120,10 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         }
 
     async def _observe_contract(
-        self, home_id: str, service: ContractService, contract: Contract | None,
+        self,
+        home_id: str,
+        service: ContractService,
+        contract: Contract | None,
         measurements: MeasurementService,
     ) -> None:
         """Keep the observation boundary separate from a tariff effective date."""
@@ -589,7 +594,9 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             ):
                 contract = await self._contract_service.async_get(legacy_home_id)
                 await self._observe_contract(
-                    legacy_home_id, self._contract_service, contract,
+                    legacy_home_id,
+                    self._contract_service,
+                    contract,
                     self._measurement_service,
                 )
                 tariff_engine = TariffEngine(contract) if contract is not None else None
@@ -673,7 +680,9 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
     ) -> LegrandEnergyData:
         """Fetch data for exactly one home."""
         contract = await contract_service.async_get(home_id)
-        await self._observe_contract(home_id, contract_service, contract, measurement_service)
+        await self._observe_contract(
+            home_id, contract_service, contract, measurement_service
+        )
         engine = TariffEngine(contract) if contract is not None else None
         tariff = None
         if engine is not None:

@@ -75,19 +75,36 @@ class ContractService:
         # Only expose bounded, explicitly allowed field names; never raw values.
         body = raw.get("body")
         rows = body.get("contracts", []) if isinstance(body, dict) else []
-        self.contract_fields = tuple(
-            sorted(
-                {
-                    key
-                    for row in rows
-                    if isinstance(row, dict)
-                    for key in row
-                    if key in {"zones", "timetable", "season", "seasons", "valid_from",
-                               "valid_until", "effective_date", "start_date", "end_date",
-                               "version", "selected"}
-                }
+        allowed_fields = {
+            "zones",
+            "timetable",
+            "season",
+            "seasons",
+            "calendar",
+            "calendars",
+            "valid_from",
+            "valid_until",
+            "effective_date",
+            "start_date",
+            "end_date",
+            "version",
+            "selected",
+        }
+        self.contract_fields = (
+            tuple(
+                sorted(
+                    {
+                        key
+                        for row in rows
+                        if isinstance(row, dict) and row.get("type") == "electricity"
+                        for key in row
+                        if key in allowed_fields
+                    }
+                )
             )
-        ) if isinstance(rows, list) else ()
+            if isinstance(rows, list)
+            else ()
+        )
         self.last_checked = dt_util.now()
         self.fresh = contract_snapshot(contract) is not None
         self.response_status = "valid" if self.fresh else "incomplete"

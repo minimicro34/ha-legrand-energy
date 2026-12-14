@@ -21,19 +21,28 @@ WEEK_MINUTES = 10080
 DAY_MINUTES = 1440
 
 
+def _finite_number(value: object) -> bool:
+    """Reject booleans and non-finite numeric fields."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _nonempty_string(value: object) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
 def contract_snapshot(contract: Contract | None) -> dict[str, Any] | None:
     """Return canonical public contract values only for a complete timetable."""
     if contract is None or (
-        not isinstance(contract.power_threshold, (int, float))
-        or isinstance(contract.power_threshold, bool)
-        or not isfinite(contract.power_threshold)
+        not _finite_number(contract.power_threshold)
         or contract.power_threshold <= 0
-        or not isinstance(contract.power_unit, str)
-        or not contract.power_unit
-        or not isinstance(contract.tariff, str)
-        or not contract.tariff
-        or not isinstance(contract.tariff_option, str)
-        or not contract.tariff_option
+        or not _nonempty_string(contract.power_unit)
+        or not _nonempty_string(contract.tariff)
+        or not _nonempty_string(contract.tariff_option)
         or not contract.zones
         or not contract.timetable
     ):
@@ -43,11 +52,8 @@ def contract_snapshot(contract: Contract | None) -> dict[str, Any] | None:
         if (
             type(zone.id) is not int
             or zone.id in zones
-            or not isinstance(zone.price_type, str)
-            or not zone.price_type
-            or not isinstance(zone.price, (int, float))
-            or isinstance(zone.price, bool)
-            or not isfinite(zone.price)
+            or not _nonempty_string(zone.price_type)
+            or not _finite_number(zone.price)
         ):
             return None
         zones[zone.id] = (zone.price_type, float(zone.price))
@@ -128,7 +134,9 @@ def schedule_label(snapshot: dict[str, Any]) -> str:
     """Return a short deterministic display label."""
     windows = off_peak_windows(snapshot)
     if all(day == windows[0] for day in windows):
-        return " · ".join(windows[0]) or "—"
+        label = " · ".join(windows[0]) or "—"
+        if len(label) <= 255:
+            return label
     return "weekly"
 
 
@@ -174,6 +182,8 @@ class ContractMonitor:
                 change_id=uuid4().hex,
                 previous=previous["current"],
                 observed_at=dt_util.utcnow().isoformat(),
+                previous_off_peak=off_peak_windows(previous["current"]),
+                current_off_peak=off_peak_windows(snapshot),
             )
         # Persist before exposing the revision or firing an event.
         await store.async_save(record)

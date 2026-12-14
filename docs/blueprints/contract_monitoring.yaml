@@ -60,6 +60,8 @@ actions:
       change_id: "{{ states(revision_entity) }}"
       previous_contract: "{{ state_attr(revision_entity, 'previous') }}"
       current_contract: "{{ state_attr(revision_entity, 'current') }}"
+      previous_off_peak: "{{ state_attr(revision_entity, 'previous_off_peak') }}"
+      current_off_peak: "{{ state_attr(revision_entity, 'current_off_peak') }}"
   - condition: template
     value_template: >-
       {{ change_id not in ['unknown', 'unavailable', 'initial', 'none', '']
@@ -69,24 +71,28 @@ actions:
   - variables:
       contract_title: "Legrand Energy - Electricity contract changed"
       contract_message: >-
-        {% for key in ['option', 'tariff', 'power', 'power_unit', 'prices', 'timetable']
+        {% for key in ['option', 'tariff', 'power', 'power_unit', 'prices']
            if previous_contract.get(key) != current_contract.get(key) %}
         {{ key }}: {{ previous_contract.get(key) }} → {{ current_contract.get(key) }}
         {% endfor %}
-  - if:
-      - condition: template
-        value_template: "{{ true }}"
-    then:
-      - action: persistent_notification.create
-        enabled: !input persistent_notification
-        data:
-          notification_id: "{{ revision_entity }}_{{ change_id }}"
-          title: "{{ contract_title }}"
-          message: "{{ contract_message }}"
-  - if:
-      - condition: template
-        value_template: "{{ true }}"
-    then: !input notification_actions
+        {% if previous_off_peak is sequence and current_off_peak is sequence
+           and previous_off_peak != current_off_peak %}
+        Off-peak schedule (local time):
+        {% for day in range(7) if previous_off_peak[day] != current_off_peak[day] %}
+        {{ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][day] }}:
+        {{ previous_off_peak[day] | join(' / ') or '—' }} →
+        {{ current_off_peak[day] | join(' / ') or '—' }}
+        {% endfor %}
+        {% elif previous_contract.get('timetable') != current_contract.get('timetable') %}
+        Tariff timetable changed.
+        {% endif %}
+  - action: persistent_notification.create
+    enabled: !input persistent_notification
+    data:
+      notification_id: "{{ revision_entity }}_{{ change_id }}"
+      title: "{{ contract_title }}"
+      message: "{{ contract_message }}"
+  - sequence: !input notification_actions
     enabled: !input mobile_notifications
   - action: input_text.set_value
     target:

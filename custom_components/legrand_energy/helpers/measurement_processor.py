@@ -61,8 +61,10 @@ class MeasurementProcessor:
         """Do not reprice or reclassify periods spanning an unknown effective date."""
         changes: dict[str, float | None] = {}
         for name, start in (
-            ("today", today_start), ("week", week_start),
-            ("month", month_start), ("year", year_start),
+            ("today", today_start),
+            ("week", week_start),
+            ("month", month_start),
+            ("year", year_start),
         ):
             if start > boundary:
                 continue
@@ -78,17 +80,20 @@ class MeasurementProcessor:
                     and point.off_peak_energy is not None
                     and point.peak_energy >= 0
                     and point.off_peak_energy >= 0
-                    and abs(point.peak_energy + point.off_peak_energy - point.energy) < 0.01
+                    and abs(point.peak_energy + point.off_peak_energy - point.energy)
+                    < 0.01
                     for point in selected
                 )
                 changes.update(
                     energy_peak_today=(
                         sum(point.peak_energy or 0.0 for point in selected) / 1000
-                        if complete else None
+                        if complete
+                        else None
                     ),
                     energy_off_peak_today=(
                         sum(point.off_peak_energy or 0.0 for point in selected) / 1000
-                        if complete else None
+                        if complete
+                        else None
                     ),
                     cost_peak_today=None,
                     cost_off_peak_today=None,
