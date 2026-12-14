@@ -85,9 +85,9 @@ async def test_blueprint_notification_and_acknowledgment(
     hass.states.async_set("sensor.contract_revision", "initial")
     script = Script(
         hass,
-        automation_config(
-            persistent=persistent, mobile=mobile, language=language
-        )["actions"],
+        automation_config(persistent=persistent, mobile=mobile, language=language)[
+            "actions"
+        ],
         "Contract monitoring test",
         "automation",
     )
