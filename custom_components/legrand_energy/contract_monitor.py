@@ -192,7 +192,8 @@ class ContractMonitor:
                                 **raw,
                                 "zones": [TariffZone(**zone) for zone in raw["zones"]],
                                 "timetable": [
-                                    TariffPeriod(**period) for period in raw["timetable"]
+                                    TariffPeriod(**period)
+                                    for period in raw["timetable"]
                                 ],
                             }
                         )
@@ -215,7 +216,9 @@ class ContractMonitor:
         previous = self._records.get(key)
         if previous is not None and previous["current"] == snapshot:
             if key not in self._cached_contracts:
-                await store.async_save({**previous, "cached_contract": asdict(contract)})
+                await store.async_save(
+                    {**previous, "cached_contract": asdict(contract)}
+                )
                 self._cached_contracts[key] = contract
             return
         record: dict[str, Any] = {

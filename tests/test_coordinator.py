@@ -894,7 +894,6 @@ async def test_contract_observation_uses_existing_refresh(hass, legacy) -> None:
     assert measurements.async_get_all.await_count == 3
 
 
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("legacy", [False, True])
 @pytest.mark.parametrize("incomplete", [False, True])
