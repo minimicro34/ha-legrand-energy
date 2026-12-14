@@ -10,13 +10,39 @@ The format is based on Keep a Changelog.
 
 ### Added
 
-- Expose weekly off-peak schedules and persist canonical contract changes per home. Provide an optional notification blueprint and card 1.0.12 schedule display.
+- Monitor changes to the electricity contract, including tariff option, subscribed power, prices and weekly timetable, using the existing hourly private Home + Control contract refresh.
+- Persist the last complete contract and its latest observed revision independently for each home and integration entry. Initialize the first valid observation silently and emit `legrand_energy_contract_changed` only when the canonical contract changes, not on normal HP/HC transitions or changes to zone identifiers and ordering.
+- Expose native Off-peak schedule and Contract revision diagnostic sensors, with Monday-to-Sunday local-time windows, previous and current contract snapshots, and refresh status.
+- Provide an optional [contract monitoring blueprint](docs/contract-monitoring.md) for Home Assistant persistent notifications and mobile or custom notification actions, independently selectable and combinable. Use a persistent helper to acknowledge the latest notified revision across restarts, without hardcoding notification services.
+- Document the configuration and add a blueprint import button to the README.
+
+### Improved
+
+- Update the bundled Lovelace card to **1.0.12**. Display the selected EcoMeter's off-peak windows, including different schedules by weekday, and distinguish detected contract changes from cached or incomplete responses.
+- Keep the new diagnostics and card scoped to the selected home and EcoMeter, without adding cloud requests.
 
 ### Changed
 
-- Retain the last complete contract on incomplete responses and restore it before the first refresh after restart; distinguish valid and incomplete refreshes without increasing the hourly request cadence.
-- Protect historical tariff attribution and cost fallback after observed contract changes, retaining native data.
-- No additional cloud calls. Seasonal API fields and effective dates still require real hardware investigation.
+- Restore the last complete contract and historical observation boundary before the first private API refresh after restart. Retain the cached contract on incomplete responses or temporary transport errors.
+- Preserve the hourly refresh cadence for successful but incomplete responses and the existing retry policy for transport failures.
+- Protect historical tariff attribution after an observed contract change. Do not reclassify earlier measurements using the new timetable; retain native energy, costs and HP/HC splits where available and complete, rather than inventing missing historical values.
+
+### Tests
+
+- Cover canonical contract comparison, unchanged responses, weekly and midnight boundaries, local time across daylight saving transitions, incomplete contracts and hourly refresh behavior.
+- Cover per-home and per-entry persistence, restoration after restart with an incomplete response or temporary API failure, and preservation of the historical observation boundary.
+- Verify historical energy preservation and native cost and tariff split handling across a contract change.
+- Exercise the optional blueprint with Home Assistant's native automation schema, independent notification options and persistent acknowledgment.
+- Cover the new diagnostic sensors and Lovelace card, including selected-meter isolation, variable weekly schedules and unavailable or incomplete states.
+
+### Known limitations
+
+- The weekly timetable reflects Home + Control, not an independent Linky or supplier reading. Seasonal calendars, future effective dates and automatic updates to custom contracts are not yet established.
+- The observed change time is not a confirmed tariff effective date. Costs and tariff splits may be unavailable for periods spanning an observed change when native data is incomplete.
+- The optional blueprint may retry or duplicate mobile delivery if notification succeeds but acknowledgment fails; intermediate revisions may be missed while the automation is disabled.
+- Real-world EcoMeter testing and blueprint import and notification testing on the maintainer's installation remain pending before the stable release.
+
+---
 
 ## [1.3.9] - 2026-12-13
 
