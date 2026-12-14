@@ -14,6 +14,12 @@ Le capteur Plages heures creuses représente les sept jours de la semaine (lundi
 
 Le blueprint compare le dernier changement au helper au démarrage, à chaque changement d'état et toutes les cinq minutes, localement. Il mémorise le changement après succès des actions. Les notifications persistantes utilisent un identifiant déterministe ; une interruption entre l'envoi et la mémorisation peut entraîner un nouvel envoi mobile. Plusieurs changements intermédiaires peuvent être manqués lorsque l'automatisation est désactivée.
 
+### Aperçu du blueprint français
+
+<p align="center"><a href="contract-blueprint-fr.png"><img src="contract-blueprint-fr.png" alt="Champs de configuration du blueprint français" width="360"></a></p>
+
+*Aperçu reconstitué à partir de captures de l'éditeur mobile. Sélectionnez votre capteur et votre helper avant d'enregistrer.*
+
 ## Questions fréquentes
 
 **Le blueprint est-il obligatoire ?** Non. Les capteurs et la carte fonctionnent sans automatisation. La surveillance native reste active. La première observation est silencieuse et les passages HP/HC ne sont pas des modifications du contrat.

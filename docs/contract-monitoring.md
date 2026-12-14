@@ -14,6 +14,12 @@ Create a dedicated Text helper (Settings → Devices & services → Helpers) wit
 
 The blueprint compares the persisted latest revision with the helper after state changes, startup and every five minutes (local only). It acknowledges the revision after actions succeed. HA persistent notifications have a deterministic ID. A failure or crash between delivery and acknowledgment can cause retries or duplicate mobile delivery; a disabled automation may miss intermediate changes if several occur before it runs. The latest stored change may be notified once when the automation is first installed. No mobile service or device is hardcoded.
 
+### English blueprint preview
+
+<p align="center"><a href="contract-blueprint-en.png"><img src="contract-blueprint-en.png" alt="English blueprint configuration fields" width="360"></a></p>
+
+*Composite preview reconstructed from mobile editor captures; Home Assistant's surrounding interface is in French. Select your own sensor and helper before saving.*
+
 ## FAQ and troubleshooting
 
 ### Is the blueprint required?
