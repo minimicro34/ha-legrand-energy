@@ -68,9 +68,7 @@ async def test_blueprint_notification_and_acknowledgment(
         received.append(("mobile", dict(call.data)))
 
     async def acknowledge(call):
-        hass.states.async_set(
-            "input_text.contract_notification", call.data["value"]
-        )
+        hass.states.async_set("input_text.contract_notification", call.data["value"])
 
     hass.services.async_register(
         "persistent_notification", "create", persistent_handler
