@@ -91,9 +91,15 @@ The bundled card v1.0.12 offers a meter selector when multiple EcoMeters are pre
 
 ### Contract change notifications (1.4.0-beta1)
 
+**English**
+
 [![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fminimicro34%2Fha-legrand-energy%2Fblob%2Fmain%2Fdocs%2Fblueprints%2Fcontract_monitoring.yaml)
 
-See the [setup guide](docs/contract-monitoring.md) for selecting an EcoMeter, configuring persistent and mobile notifications, and limitations. The blueprint is optional and does not add API calls. Existing card screenshots predate the new schedule tile.
+**Français**
+
+[![Importer le blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fminimicro34%2Fha-legrand-energy%2Fblob%2Fmain%2Fdocs%2Fblueprints%2Fcontract_monitoring_fr.yaml)
+
+Choose either language for the blueprint interface and notification messages (French available since 1.4.0-beta2). See the [setup guide](docs/contract-monitoring.md) for selecting an EcoMeter, configuring persistent and mobile notifications, switching language without losing the last acknowledged revision, and limitations. The blueprint is optional and does not add API calls. Existing card screenshots predate the new schedule tile.
 
 ### Home Assistant
 
