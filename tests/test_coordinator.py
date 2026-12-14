@@ -892,3 +892,66 @@ async def test_contract_observation_uses_existing_refresh(hass, legacy) -> None:
     assert measurements.contract_boundary is not None
     assert contracts.async_get.await_count == 3
     assert measurements.async_get_all.await_count == 3
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("legacy", [False, True])
+@pytest.mark.parametrize("incomplete", [False, True])
+async def test_contract_restored_before_first_refresh(
+    hass, hass_storage, legacy, incomplete
+) -> None:
+    first = _coordinator(hass)
+    contract = Contract(
+        id="private-id",
+        type="electricity",
+        tariff="custom",
+        tariff_option="base",
+        power_threshold=6,
+        power_unit="kVA",
+        peak_price=0.2,
+        off_peak_price=None,
+        zones=[TariffZone(0, 0.2, "peak")],
+        timetable=[TariffPeriod(0, 0)],
+    )
+    await first._contract_monitor.async_observe("home", contract)
+    contract.power_threshold = 9
+    await first._contract_monitor.async_observe("home", contract)
+    record = first._contract_monitor.reading("home")
+    boundary = first._contract_monitor.boundary("home")
+    assert boundary is not None
+
+    coordinator = _coordinator(hass)
+    module = LegrandModule(
+        id="main", name="EcoMeter", type="NLE", home_id=None if legacy else "home"
+    )
+    coordinator._module_service.async_get = AsyncMock(return_value={"main": module})
+    coordinator.api.get_first_home_id.return_value = "home" if legacy else None
+    if legacy:
+        measurements = coordinator._measurement_service
+    else:
+        _, measurements = coordinator._services_for_home("home")
+    value = LegrandMeasurements(energy_today=2.5)
+    measurements.async_get_all = AsyncMock(
+        return_value=(value, {"main": value}, {}, {}, None)
+    )
+    if incomplete:
+        coordinator.private_api.getcontracts = AsyncMock(
+            return_value={"body": {"contracts": []}}
+        )
+    else:
+        coordinator.private_api.getcontracts = AsyncMock(
+            side_effect=LegrandPrivateApiError("temporary failure")
+        )
+    coordinator.data = await coordinator._async_update_data()
+
+    assert coordinator.data.contract == contract
+    assert coordinator.data.measurements.energy_today == 2.5
+    assert measurements.contract_boundary == boundary
+    restored = coordinator.contract_reading(module)
+    assert restored["change_id"] == record["change_id"]
+    assert restored["response_status"] == ("incomplete" if incomplete else "error")
+    assert "cached_contract" not in restored
+    assert "private-id" not in repr(restored)
+    coordinator.private_api.getcontracts.assert_awaited_once_with("home")
+    assert measurements.async_get_all.await_args.kwargs["contract"] == contract

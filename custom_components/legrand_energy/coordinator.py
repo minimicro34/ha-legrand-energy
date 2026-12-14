@@ -117,17 +117,21 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             "observed_fields": list(service.contract_fields),
         }
 
-    async def _observe_contract(
+    async def _async_get_contract(
         self,
         home_id: str,
         service: ContractService,
-        contract: Contract | None,
         measurements: MeasurementService,
-    ) -> None:
-        """Keep the observation boundary separate from a tariff effective date."""
+    ) -> Contract | None:
+        """Restore the contract and history boundary before the existing refresh."""
+        cached = await self._contract_monitor.async_restore(home_id)
+        service.restore_cached_contract(cached)
+        measurements.contract_boundary = self._contract_monitor.boundary(home_id)
+        contract = await service.async_get(home_id)
         if service.fresh:
             await self._contract_monitor.async_observe(home_id, contract)
-        measurements.contract_boundary = self._contract_monitor.boundary(home_id)
+            measurements.contract_boundary = self._contract_monitor.boundary(home_id)
+        return contract
 
     def _services_for_home(
         self, home_id: str
@@ -590,11 +594,9 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                 and self._measurement_service is not None
                 and legacy_home_id is not None
             ):
-                contract = await self._contract_service.async_get(legacy_home_id)
-                await self._observe_contract(
+                contract = await self._async_get_contract(
                     legacy_home_id,
                     self._contract_service,
-                    contract,
                     self._measurement_service,
                 )
                 tariff_engine = TariffEngine(contract) if contract is not None else None
@@ -677,9 +679,8 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
         previous: LegrandEnergyData | None,
     ) -> LegrandEnergyData:
         """Fetch data for exactly one home."""
-        contract = await contract_service.async_get(home_id)
-        await self._observe_contract(
-            home_id, contract_service, contract, measurement_service
+        contract = await self._async_get_contract(
+            home_id, contract_service, measurement_service
         )
         engine = TariffEngine(contract) if contract is not None else None
         tariff = None

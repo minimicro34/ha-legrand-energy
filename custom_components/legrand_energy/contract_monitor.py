@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import asdict
 from datetime import datetime
 from hashlib import sha256
 from math import isfinite
@@ -14,7 +15,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .models.contract import Contract
+from .models.contract import Contract, TariffPeriod, TariffZone
 
 _LOGGER = logging.getLogger(__name__)
 WEEK_MINUTES = 10080
@@ -159,6 +160,8 @@ class ContractMonitor:
         self._hass = hass
         self._entry_id = entry_id
         self._records: dict[str, dict[str, Any]] = {}
+        self._cached_contracts: dict[str, Contract] = {}
+        self._loaded: set[str] = set()
 
     def _key(self, home_id: str) -> str:
         return sha256(home_id.encode()).hexdigest()[:24]
@@ -168,19 +171,52 @@ class ContractMonitor:
             self._hass, 1, f"{DOMAIN}.{self._entry_id}.{self._key(home_id)}.contract"
         )
 
+    async def async_restore(self, home_id: str) -> Contract | None:
+        """Load the last observed contract before any private API request."""
+        key = self._key(home_id)
+        if key not in self._loaded:
+            stored = await self._store(home_id).async_load()
+            self._loaded.add(key)
+            if isinstance(stored, dict) and isinstance(stored.get("current"), dict):
+                record = {
+                    name: value
+                    for name, value in stored.items()
+                    if name != "cached_contract"
+                }
+                self._records[key] = record
+                raw = stored.get("cached_contract")
+                if isinstance(raw, dict):
+                    try:
+                        contract = Contract(
+                            **{
+                                **raw,
+                                "zones": [TariffZone(**zone) for zone in raw["zones"]],
+                                "timetable": [
+                                    TariffPeriod(**period) for period in raw["timetable"]
+                                ],
+                            }
+                        )
+                        if contract_snapshot(contract) == record["current"]:
+                            self._cached_contracts[key] = contract
+                    except (KeyError, TypeError, ValueError):
+                        _LOGGER.warning("Unable to restore cached electricity contract")
+        return self._cached_contracts.get(key)
+
     async def async_observe(self, home_id: str, contract: Contract | None) -> None:
         """Compare a fresh, complete response; cache/error responses never call this."""
+        if contract is None:
+            return
         snapshot = contract_snapshot(contract)
         if snapshot is None:
             return
         key = self._key(home_id)
+        await self.async_restore(home_id)
         store = self._store(home_id)
-        if key not in self._records:
-            stored = await store.async_load()
-            if isinstance(stored, dict) and isinstance(stored.get("current"), dict):
-                self._records[key] = stored
         previous = self._records.get(key)
         if previous is not None and previous["current"] == snapshot:
+            if key not in self._cached_contracts:
+                await store.async_save({**previous, "cached_contract": asdict(contract)})
+                self._cached_contracts[key] = contract
             return
         record: dict[str, Any] = {
             "current": snapshot,
@@ -197,8 +233,9 @@ class ContractMonitor:
                 current_off_peak=off_peak_windows(snapshot),
             )
         # Persist before exposing the revision or firing an event.
-        await store.async_save(record)
+        await store.async_save({**record, "cached_contract": asdict(contract)})
         self._records[key] = record
+        self._cached_contracts[key] = contract
         if previous is not None:
             _LOGGER.info("Electricity contract configuration changed")
             self._hass.bus.async_fire(

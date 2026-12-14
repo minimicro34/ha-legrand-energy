@@ -4,7 +4,7 @@ Since 1.4.0-beta1, Legrand Energy compares complete electricity contracts receiv
 
 The Off-peak schedule sensor exposes a seven-day list (Monday first) of local wall-clock windows, with 24:00 denoting the end of a day. It represents the weekly timetable supplied by Home + Control, not an independent reading from the electricity distributor. A custom contract might need manual updates in Home + Control. Multiple seasonal calendars and future effective dates have not yet been established in the private API.
 
-The integration retains the last complete contract when a refresh is incomplete. Observation time is not the supplier's effective date. After a detected change, historical points at or before observation are not relabeled using the new timetable. Periods spanning that observation use native costs only when complete; otherwise costs are unavailable. Today's HP/HC breakdown during a change uses complete native splits only. No raw energy is altered.
+The integration restores the last complete contract before its first cloud refresh after restart and retains it when a refresh is incomplete or temporarily fails. An incomplete successful response retains the hourly cadence; transport errors use the existing retry policy. Observation time is not the supplier's effective date. After a detected change, historical points at or before observation are not relabeled using the new timetable. Periods spanning that observation use native costs only when complete; otherwise costs are unavailable. Today's HP/HC breakdown during a change uses complete native splits only. No raw energy is altered.
 
 ## Optional automation
 

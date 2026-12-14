@@ -38,6 +38,11 @@ class ContractService:
         self.response_status = "unknown"
         self.contract_fields: tuple[str, ...] = ()
 
+    def restore_cached_contract(self, contract: Contract | None) -> None:
+        """Seed the cache without marking it fresh or postponing the first refresh."""
+        if contract is not None and contract_snapshot(self._contract) is None:
+            self._contract = contract
+
     async def async_get(self, home_id: str) -> Contract | None:
         """Return the cached contract and refresh it once per hour."""
         self.fresh = False
@@ -109,9 +114,9 @@ class ContractService:
         self.fresh = contract_snapshot(contract) is not None
         self.response_status = "valid" if self.fresh else "incomplete"
         if not self.fresh and contract_snapshot(self._contract) is not None:
-            self._backoff.record_failure(self.last_checked)
-            return self._contract
-        if (
+            # HTTP success with incomplete data retains the original hourly cadence.
+            contract = self._contract
+        elif (
             contract is not None
             and isinstance(contract, Contract)
             and contract.zones

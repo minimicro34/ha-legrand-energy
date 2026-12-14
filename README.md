@@ -78,7 +78,7 @@ It automatically discovers your electrical, water and gas circuits and provides 
 
 Starting with v1.3.7, homes containing EcoMeters are discovered independently. Electricity contracts, measurements and retry caches are scoped to each home. Homes without an EcoMeter are ignored. If no usable electricity contract is available, energy measurements remain available while contract-based costs and tariff breakdowns are unavailable.
 
-The bundled card v1.0.11 offers a meter selector when multiple EcoMeters are present in the same integration entry. Existing YAML configurations remain supported; selecting another meter uses automatically discovered sensors instead of explicit sensors belonging to the original meter. Separate cards can still be configured for each EcoMeter.
+The bundled card v1.0.12 offers a meter selector when multiple EcoMeters are present in the same integration entry. Existing YAML configurations remain supported; selecting another meter uses automatically discovered sensors instead of explicit sensors belonging to the original meter. Separate cards can still be configured for each EcoMeter.
 
 ### Tariffs & contract
 
@@ -108,7 +108,7 @@ See the [setup guide](docs/contract-monitoring.md) for selecting an EcoMeter, co
 - Monitor the private Home + Control TIC (Télé-information client) link for each physical EcoMeter, at most once every five minutes per home.
 - Automatically create a native Home Assistant Repair when a previously working link first reports a fresh disconnected state, and clear it after the first fresh connected reading.
 - Do not interpret missing, stale or failed status responses as a confirmed disconnection or recovery. Installations that have never reported a connected TIC do not raise a TIC loss repair.
-- Use the cached diagnostic binary sensor and card 1.0.11 to display the connection state and last check time. Dashboard rendering adds no cloud requests.
+- Use the cached diagnostic binary sensor and card 1.0.12 to display the connection state and last check time. Dashboard rendering adds no cloud requests.
 
 The maintainer validated both loss detection and automatic repair clearance on real hardware on December 13, 2026. If a repair appears, check the meter and Home + Control. Contact a qualified electrician if wiring requires attention.
 
@@ -446,7 +446,7 @@ If your Home + Control account credentials change, use the integration's **Recon
 
 ## Screenshots
 
-The bundled **Legrand Energy Lovelace card (v1.0.11)** includes Day, Week, Month, and Year views, plus expandable Circuits and Diagnostics panels.
+The bundled **Legrand Energy Lovelace card (v1.0.12)** includes Day, Week, Month, and Year views, plus expandable Circuits and Diagnostics panels.
 
 The charts prefer cached **Home + Control interval history**, including native HP/HC measurements. Home Assistant Recorder is used as a fallback when native history is temporarily unavailable. At midnight, the Day chart waits for the first new-day measurements rather than displaying yesterday's consumption.
 
@@ -484,7 +484,7 @@ The six screenshots below illustrate the bundled Lovelace card with native Home 
 
 ### Diagnostics
 
-Card 1.0.11 displays the selected EcoMeter's cached TIC link status and last check time, with theme-aware green (connected), red (disconnected), neutral (not detected) and amber (unknown) status text. The native diagnostic binary sensor exposes `tic_status` (connected, disconnected, not_detected, unknown) and `last_checked`. It makes no additional cloud requests. A previously observed connected link is required before a repair can be raised; a never-observed connection is not treated as a fault.
+Card 1.0.12 displays the selected EcoMeter's cached TIC link status and last check time, with theme-aware green (connected), red (disconnected), neutral (not detected) and amber (unknown) status text. The native diagnostic binary sensor exposes `tic_status` (connected, disconnected, not_detected, unknown) and `last_checked`. It makes no additional cloud requests. A previously observed connected link is required before a repair can be raised; a never-observed connection is not treated as a fault.
 
 
 ![Legrand Energy — Diagnostics panel](docs/card-diagnostics.png)

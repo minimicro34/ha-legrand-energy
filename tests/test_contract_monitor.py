@@ -222,7 +222,7 @@ async def test_hourly_refresh_replaces_schedule_and_preserves_valid_cache() -> N
         assert await service.async_get("a") is original
         assert service.response_status == "incomplete"
         assert not service.fresh
-        clock.return_value += timedelta(minutes=4)
+        clock.return_value += timedelta(minutes=59)
         assert await service.async_get("a") is original
         assert api.getcontracts.await_count == 2
         clock.return_value += timedelta(minutes=1)
@@ -329,6 +329,12 @@ async def test_storage_restores_change_after_restart(hass, hass_storage) -> None
     record = monitor.reading("home")
     assert record is not None
     restarted = ContractMonitor(hass, "entry-a")
+    restored = await restarted.async_restore("home")
+    assert restored == make_contract(0.25)
+    assert restarted.reading("home") == record
+    assert "cached_contract" not in record
+    assert "private-id" not in repr(record)
+    assert restarted.boundary("home") == monitor.boundary("home")
     await restarted.async_observe("home", make_contract(0.25))
     assert restarted.reading("home") == record
     other = ContractMonitor(hass, "entry-b")
