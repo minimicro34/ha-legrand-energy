@@ -395,9 +395,9 @@ def test_contract_diagnostics_expose_only_selected_home(hass) -> None:
     coordinator.contract_reading.return_value = record
     assert schedule.available
     assert schedule.native_value == "00:00–08:00"
-    assert schedule.extra_state_attributes["off_peak_by_weekday"] == [
-        ["00:00–08:00"]
-    ] * 7
+    assert (
+        schedule.extra_state_attributes["off_peak_by_weekday"] == [["00:00–08:00"]] * 7
+    )
     assert "private-id" not in repr(schedule.extra_state_attributes)
     assert revision.available
     assert revision.native_value == "initial"

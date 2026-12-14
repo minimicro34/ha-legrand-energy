@@ -82,7 +82,9 @@ def _parse(raw: dict[str, Any]) -> Contract:
 
         zones.append(tariff_zone)
 
-        if tariff_zone.price_type == "peak":
+        if tariff_zone.price_type == "peak" or (
+            raw["tariff_option"] == "base" and tariff_zone.price_type == "base"
+        ):
             peak_price = tariff_zone.price
 
         elif tariff_zone.price_type == "off_peak":

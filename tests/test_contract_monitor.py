@@ -356,3 +356,15 @@ def test_history_accepts_native_single_zone_only_if_total_matches() -> None:
     )
     assert result.energy_peak_today is None
     assert result.cost_today is None
+
+
+def test_parse_explicit_base_price() -> None:
+    raw = payload()
+    row = raw["body"]["contracts"][0]
+    row["tariff_option"] = "base"
+    row["zones"] = [{"id": 0, "price": 0.2, "price_type": "base"}]
+    row["timetable"] = []
+    contract = parse_contract(raw)
+    assert contract is not None
+    assert contract.peak_price == 0.2
+    assert contract.off_peak_price is None
