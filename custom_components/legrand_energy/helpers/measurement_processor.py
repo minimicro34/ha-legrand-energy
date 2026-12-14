@@ -108,7 +108,21 @@ class MeasurementProcessor:
                     cost_peak_today=None,
                     cost_off_peak_today=None,
                 )
-        return replace(value, **changes)
+        return replace(
+            value,
+            cost_today=changes.get("cost_today", value.cost_today),
+            cost_week=changes.get("cost_week", value.cost_week),
+            cost_month=changes.get("cost_month", value.cost_month),
+            cost_year=changes.get("cost_year", value.cost_year),
+            energy_peak_today=changes.get("energy_peak_today", value.energy_peak_today),
+            energy_off_peak_today=changes.get(
+                "energy_off_peak_today", value.energy_off_peak_today
+            ),
+            cost_peak_today=changes.get("cost_peak_today", value.cost_peak_today),
+            cost_off_peak_today=changes.get(
+                "cost_off_peak_today", value.cost_off_peak_today
+            ),
+        )
 
     @classmethod
     def build_measurements(

@@ -59,9 +59,11 @@ class TariffEngine:
                 self._contract.tariff_option == "base"
                 and len(self._contract.zones) == 1
             ):
-                zone = self._contract.zones[0]
-                if zone.price_type in {"base", "peak"}:
-                    return TariffState(zone.id, zone.price_type, zone.price, None)
+                base_zone = self._contract.zones[0]
+                if base_zone.price_type in {"base", "peak"}:
+                    return TariffState(
+                        base_zone.id, base_zone.price_type, base_zone.price, None
+                    )
             raise ValueError("Contract timetable is empty")
 
         minute = when.weekday() * MINUTES_PER_DAY + when.hour * 60 + when.minute

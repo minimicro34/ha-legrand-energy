@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -368,3 +369,19 @@ def test_parse_explicit_base_price() -> None:
     assert contract is not None
     assert contract.peak_price == 0.2
     assert contract.off_peak_price is None
+
+
+@pytest.mark.parametrize(
+    ("month", "day", "hour", "fold"),
+    [(3, 29, 1, 0), (3, 29, 3, 0), (10, 25, 2, 0), (10, 25, 2, 1)],
+)
+def test_weekly_schedule_remains_local_across_clock_changes(
+    month, day, hour, fold
+) -> None:
+    zone = ZoneInfo("Europe/Paris")
+    when = datetime(2026, month, day, hour, 30, tzinfo=zone, fold=fold)
+    contract = make_contract()
+    with patch("homeassistant.util.dt.DEFAULT_TIME_ZONE", zone):
+        state = TariffEngine(contract).state_at(when)
+    assert state.is_off_peak
+    assert state.next_change == when.replace(hour=5, minute=34, fold=0)
