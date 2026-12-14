@@ -6,6 +6,24 @@ The format is based on Keep a Changelog.
 
 ---
 
+## [1.4.0-beta2] - 2026-12-14
+
+### Added
+
+- Provide a French contract monitoring blueprint alongside the original English version, with localized configuration fields, descriptions and Home Assistant and mobile notification messages.
+- Add separate English and French blueprint import buttons to the README and document how to switch language while preserving the existing automation and last acknowledged contract revision.
+
+### Tests
+
+- Exercise both language variants with the native Home Assistant automation schema, independent notification options, initial-state suppression and duplicate prevention.
+- Cover localized contract changes, electricity prices and weekly off-peak windows while preserving the same acknowledgment behavior.
+
+### Changed
+
+- Keep the existing English blueprint path, integration polling, contract storage, energy calculations and bundled Lovelace card **1.0.12** unchanged.
+
+---
+
 ## [1.4.0-beta1] - 2026-12-14
 
 ### Added

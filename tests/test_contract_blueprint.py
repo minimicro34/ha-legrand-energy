@@ -16,10 +16,14 @@ BLUEPRINT_PATH = (
 )
 
 
-def automation_config(*, persistent: bool, mobile: bool) -> dict:
+def automation_config(*, persistent: bool, mobile: bool, language: str) -> dict:
     """Substitute real blueprint inputs and validate the automation."""
     blueprint = Blueprint(
-        load_yaml_dict(BLUEPRINT_PATH),
+        load_yaml_dict(
+            BLUEPRINT_PATH.with_name("contract_monitoring_fr.yaml")
+            if language == "fr"
+            else BLUEPRINT_PATH
+        ),
         schema=AUTOMATION_BLUEPRINT_SCHEMA,
         expected_domain="automation",
     )
@@ -52,11 +56,13 @@ def automation_config(*, persistent: bool, mobile: bool) -> dict:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("language", ["en", "fr"])
 @pytest.mark.parametrize(
-    ("persistent", "mobile"), [(True, True), (True, False), (False, True)]
+    ("persistent", "mobile"),
+    [(True, True), (True, False), (False, True), (False, False)],
 )
 async def test_blueprint_notification_and_acknowledgment(
-    hass, persistent, mobile
+    hass, persistent, mobile, language
 ) -> None:
     """Ignore initial state; send selected actions once per persisted change."""
     received = []
@@ -79,7 +85,9 @@ async def test_blueprint_notification_and_acknowledgment(
     hass.states.async_set("sensor.contract_revision", "initial")
     script = Script(
         hass,
-        automation_config(persistent=persistent, mobile=mobile)["actions"],
+        automation_config(persistent=persistent, mobile=mobile, language=language)[
+            "actions"
+        ],
         "Contract monitoring test",
         "automation",
     )
@@ -90,8 +98,16 @@ async def test_blueprint_notification_and_acknowledgment(
         "sensor.contract_revision",
         "change-1",
         {
-            "previous": {"power": 6, "timetable": []},
-            "current": {"power": 9, "timetable": [[30, "off_peak", 0.1]]},
+            "previous": {
+                "power": 6,
+                "prices": [{"type": "off_peak", "price": 0.1438}],
+                "timetable": [],
+            },
+            "current": {
+                "power": 9,
+                "prices": [{"type": "off_peak", "price": 0.152}],
+                "timetable": [[30, "off_peak", 0.152]],
+            },
             "previous_off_peak": [["00:04–05:34"]] * 7,
             "current_off_peak": [["00:30–06:00"]] * 7,
         },
@@ -100,7 +116,23 @@ async def test_blueprint_notification_and_acknowledgment(
     assert [kind for kind, _data in received] == (
         (["ha"] if persistent else []) + (["mobile"] if mobile else [])
     )
-    assert all("power: 6" in data["message"] for _kind, data in received)
+    if language == "fr":
+        assert all(
+            "Puissance souscrite : 6" in data["message"]
+            and "0,1438 €/kWh" in data["message"]
+            and "0,152 €/kWh" in data["message"]
+            and "Lundi" in data["message"]
+            and "Modification du contrat électrique" in data["title"]
+            for _kind, data in received
+        )
+    else:
+        assert all(
+            "power: 6" in data["message"]
+            and "0.1438" in data["message"]
+            and "0.152" in data["message"]
+            and "Electricity contract changed" in data["title"]
+            for _kind, data in received
+        )
     assert all("00:30–06:00" in data["message"] for _kind, data in received)
     assert hass.states.get("input_text.contract_notification").state == "change-1"
 
