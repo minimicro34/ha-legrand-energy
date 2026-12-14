@@ -1,5 +1,5 @@
 /* Legrand Energy Lovelace card — bundled with the integration. */
-const LEGRAND_ENERGY_CARD_VERSION = "1.0.11";
+const LEGRAND_ENERGY_CARD_VERSION = "1.0.12";
 class LegrandEnergyCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !config.entity.trim()) {
@@ -1297,6 +1297,7 @@ class LegrandEnergyCard extends HTMLElement {
       ["Prix heures pleines", this._autoEntity(this._config.peak_price_entity, ["prix_heures_pleines"], "peak_price")],
       ["Prix heures creuses", this._autoEntity(this._config.offpeak_price_entity, ["prix_heures_creuses"], "off_peak_price")],
       ["Prochain changement", this._autoEntity(this._config.next_tariff_change_entity, ["prochain_changement_de_tarif"], "next_tariff_change")],
+      ["Plages heures creuses", this._autoEntity(null, ["plages_heures_creuses"], "off_peak_schedule")],
       ["Type de contrat", this._autoEntity(this._config.contract_entity, ["type_de_contrat"], "contract_type")],
     ].filter((item) => item[1]);
     const tic = this._ticDiagnostic();

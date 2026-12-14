@@ -21,6 +21,7 @@ from .api import (
     LegrandEnergyAuthenticationError,
 )
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .contract_monitor import ContractMonitor
 from .contract_service import ContractService
 from .helpers.measurement_diagnostics import numeric_row, status_structure, tic_status
 from .helpers.measurement_processor import MeasurementProcessor
@@ -80,6 +81,7 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
 
         self._home_services: dict[str, tuple[ContractService, MeasurementService]] = {}
         self._tic_monitor: TicMonitor | None = None
+        self._contract_monitor = ContractMonitor(hass, config_entry.entry_id)
 
     def enable_tic_monitor(self) -> None:
         """Enable TIC monitoring after successful initial setup."""
@@ -95,6 +97,34 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
             if home_id is not None:
                 return self._tic_monitor.reading(home_id, module.id)
         return TicReading("unknown", None)
+
+    def contract_reading(self, module: LegrandModule | None) -> dict[str, Any] | None:
+        """Return the monitored contract and cache status for the selected home."""
+        if module is None:
+            return None
+        home_id = module.home_id or self.api.get_first_home_id()
+        if home_id is None:
+            return None
+        record = self._contract_monitor.reading(home_id)
+        services = self._home_services.get(home_id)
+        service = services[0] if services else self._contract_service
+        if record is None or service is None:
+            return None
+        return {
+            **record,
+            "last_checked": service.last_checked,
+            "response_status": service.response_status,
+            "observed_fields": list(service.contract_fields),
+        }
+
+    async def _observe_contract(
+        self, home_id: str, service: ContractService, contract: Contract | None,
+        measurements: MeasurementService,
+    ) -> None:
+        """Keep the observation boundary separate from a tariff effective date."""
+        if service.fresh:
+            await self._contract_monitor.async_observe(home_id, contract)
+        measurements.contract_boundary = self._contract_monitor.boundary(home_id)
 
     def _services_for_home(
         self, home_id: str
@@ -558,6 +588,10 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
                 and legacy_home_id is not None
             ):
                 contract = await self._contract_service.async_get(legacy_home_id)
+                await self._observe_contract(
+                    legacy_home_id, self._contract_service, contract,
+                    self._measurement_service,
+                )
                 tariff_engine = TariffEngine(contract) if contract is not None else None
 
                 if tariff_engine is not None:
@@ -639,6 +673,7 @@ class LegrandEnergyCoordinator(DataUpdateCoordinator[LegrandEnergyData]):
     ) -> LegrandEnergyData:
         """Fetch data for exactly one home."""
         contract = await contract_service.async_get(home_id)
+        await self._observe_contract(home_id, contract_service, contract, measurement_service)
         engine = TariffEngine(contract) if contract is not None else None
         tariff = None
         if engine is not None:

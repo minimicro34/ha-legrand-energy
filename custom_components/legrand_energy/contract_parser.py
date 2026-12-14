@@ -9,9 +9,12 @@ from .models.contract import Contract, TariffPeriod, TariffZone
 
 def parse_contract(data: dict[str, Any]) -> Contract | None:
     """Parse an unambiguous electricity contract, ignoring incomplete schedules."""
-    contracts = data.get("body", {}).get("contracts", [])
+    body = data.get("body")
+    if not isinstance(body, dict):
+        return None
+    contracts = body.get("contracts", [])
 
-    if not contracts:
+    if not isinstance(contracts, list) or not contracts:
         return None
 
     candidates = [
@@ -36,7 +39,7 @@ def parse_contract(data: dict[str, Any]) -> Contract | None:
         return None
     try:
         return _parse(candidates[0])
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError):
         return None
 
 

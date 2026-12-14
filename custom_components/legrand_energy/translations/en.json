@@ -34,6 +34,8 @@
       "cost_week": {"name": "Cost this week"},
       "cost_month": {"name": "Cost this month"},
       "cost_year": {"name": "Cost this year"},
+      "off_peak_schedule": {"name": "Off-peak schedule"},
+      "contract_revision": {"name": "Contract revision"},
       "contract_type": {"name": "Contract type"},
       "contract_tariff": {"name": "Tariff"},
       "contract_option": {"name": "Tariff option"},

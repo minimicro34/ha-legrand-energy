@@ -1,0 +1,201 @@
+"""Persist validated electricity contract changes without extra cloud requests."""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+from hashlib import sha256
+from math import isfinite
+from typing import Any
+from uuid import uuid4
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN
+from .models.contract import Contract
+
+_LOGGER = logging.getLogger(__name__)
+WEEK_MINUTES = 10080
+DAY_MINUTES = 1440
+
+
+def contract_snapshot(contract: Contract | None) -> dict[str, Any] | None:
+    """Return canonical public contract values only for a complete timetable."""
+    if contract is None or (
+        not isinstance(contract.power_threshold, (int, float))
+        or isinstance(contract.power_threshold, bool)
+        or not isfinite(contract.power_threshold)
+        or contract.power_threshold <= 0
+        or not isinstance(contract.power_unit, str)
+        or not contract.power_unit
+        or not isinstance(contract.tariff, str)
+        or not contract.tariff
+        or not isinstance(contract.tariff_option, str)
+        or not contract.tariff_option
+        or not contract.zones
+        or not contract.timetable
+    ):
+        return None
+    zones: dict[int, tuple[str, float]] = {}
+    for zone in contract.zones:
+        if (
+            type(zone.id) is not int
+            or zone.id in zones
+            or not isinstance(zone.price_type, str)
+            or not zone.price_type
+            or not isinstance(zone.price, (int, float))
+            or isinstance(zone.price, bool)
+            or not isfinite(zone.price)
+        ):
+            return None
+        zones[zone.id] = (zone.price_type, float(zone.price))
+    transitions: dict[int, tuple[str, float]] = {}
+    for period in contract.timetable:
+        if (
+            type(period.minute_offset) is not int
+            or not 0 <= period.minute_offset < WEEK_MINUTES
+            or type(period.zone_id) is not int
+            or period.zone_id not in zones
+        ):
+            return None
+        value = zones[period.zone_id]
+        if period.minute_offset in transitions:
+            if transitions[period.minute_offset] != value:
+                return None
+        transitions[period.minute_offset] = value
+    ordered = sorted(transitions.items())
+    # Canonicalize redundant transitions and zone IDs; preserve the weekly wrap.
+    effective = [
+        [minute, value[0], value[1]]
+        for index, (minute, value) in enumerate(ordered)
+        if value != ordered[index - 1][1]
+    ]
+    if not effective:
+        effective = [[0, ordered[0][1][0], ordered[0][1][1]]]
+    types = {value[0] for value in zones.values()}
+    if contract.tariff_option == "peak_and_off_peak" and (
+        not {"peak", "off_peak"} <= types
+        or not {"peak", "off_peak"} <= {value[0] for value in transitions.values()}
+    ):
+        return None
+    return {
+        "tariff": contract.tariff,
+        "option": contract.tariff_option,
+        "power": contract.power_threshold,
+        "power_unit": contract.power_unit,
+        "prices": [
+            {"type": kind, "price": price}
+            for kind, price in sorted(set(zones.values()))
+        ],
+        "timetable": effective,
+    }
+
+
+def off_peak_windows(snapshot: dict[str, Any]) -> list[list[str]]:
+    """Return Monday-to-Sunday local wall-clock HC ranges, split at midnight."""
+    transitions = snapshot["timetable"]
+    result: list[list[str]] = []
+    for day in range(7):
+        start = day * DAY_MINUTES
+        end = start + DAY_MINUTES
+        boundaries = [start]
+        boundaries.extend(row[0] for row in transitions if start < row[0] < end)
+        boundaries.append(end)
+        ranges: list[tuple[int, int]] = []
+        for left, right in zip(boundaries, boundaries[1:], strict=False):
+            active = next(
+                (row for row in reversed(transitions) if row[0] <= left),
+                transitions[-1],
+            )
+            if active[1] == "off_peak":
+                if ranges and ranges[-1][1] == left:
+                    ranges[-1] = (ranges[-1][0], right)
+                else:
+                    ranges.append((left, right))
+        result.append(
+            [
+                f"{(left - start) // 60:02d}:{left % 60:02d}–"
+                f"{(right - start) // 60:02d}:{right % 60:02d}"
+                for left, right in ranges
+            ]
+        )
+    return result
+
+
+def schedule_label(snapshot: dict[str, Any]) -> str:
+    """Return a short deterministic display label."""
+    windows = off_peak_windows(snapshot)
+    if all(day == windows[0] for day in windows):
+        return " · ".join(windows[0]) or "—"
+    return "weekly"
+
+
+class ContractMonitor:
+    """Persist the latest complete contract and last observed change per home."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        """Initialize local storage."""
+        self._hass = hass
+        self._entry_id = entry_id
+        self._records: dict[str, dict[str, Any]] = {}
+
+    def _key(self, home_id: str) -> str:
+        return sha256(home_id.encode()).hexdigest()[:24]
+
+    def _store(self, home_id: str) -> Store[dict[str, Any]]:
+        return Store(
+            self._hass, 1, f"{DOMAIN}.{self._entry_id}.{self._key(home_id)}.contract"
+        )
+
+    async def async_observe(self, home_id: str, contract: Contract | None) -> None:
+        """Compare a fresh, complete response; cache/error responses never call this."""
+        snapshot = contract_snapshot(contract)
+        if snapshot is None:
+            return
+        key = self._key(home_id)
+        store = self._store(home_id)
+        if key not in self._records:
+            stored = await store.async_load()
+            if isinstance(stored, dict) and isinstance(stored.get("current"), dict):
+                self._records[key] = stored
+        previous = self._records.get(key)
+        if previous is not None and previous["current"] == snapshot:
+            return
+        record: dict[str, Any] = {
+            "current": snapshot,
+            "change_id": "initial",
+            "previous": None,
+            "observed_at": None,
+        }
+        if previous is not None:
+            record.update(
+                change_id=uuid4().hex,
+                previous=previous["current"],
+                observed_at=dt_util.utcnow().isoformat(),
+            )
+        # Persist before exposing the revision or firing an event.
+        await store.async_save(record)
+        self._records[key] = record
+        if previous is not None:
+            _LOGGER.info("Electricity contract configuration changed")
+            self._hass.bus.async_fire(
+                f"{DOMAIN}_contract_changed",
+                {
+                    "config_entry_id": self._entry_id,
+                    "home_key": key,
+                    **record,
+                },
+            )
+
+    def reading(self, home_id: str) -> dict[str, Any] | None:
+        """Return the persisted record for this home."""
+        return self._records.get(self._key(home_id))
+
+    def boundary(self, home_id: str) -> datetime | None:
+        """Return observation time, not an asserted effective date."""
+        record = self.reading(home_id)
+        if record is None or not isinstance(record.get("observed_at"), str):
+            return None
+        return dt_util.parse_datetime(record["observed_at"])

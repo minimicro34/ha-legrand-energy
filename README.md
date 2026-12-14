@@ -86,6 +86,14 @@ The bundled card v1.0.11 offers a meter selector when multiple EcoMeters are pre
 - 🟢 Peak / Off-peak tariff detection
 - 💲 Current electricity price
 - ⏰ Next tariff change
+- 📅 Weekly off-peak schedule and persistent contract change monitoring (1.4.0-beta1)
+- 🔔 Optional [contract monitoring blueprint](docs/contract-monitoring.md) for HA and mobile notifications
+
+### Contract change notifications (1.4.0-beta1)
+
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fminimicro34%2Fha-legrand-energy%2Fblob%2Fmain%2Fdocs%2Fblueprints%2Fcontract_monitoring.yaml)
+
+See the [setup guide](docs/contract-monitoring.md) for selecting an EcoMeter, configuring persistent and mobile notifications, and limitations. The blueprint is optional and does not add API calls. Existing card screenshots predate the new schedule tile.
 
 ### Home Assistant
 

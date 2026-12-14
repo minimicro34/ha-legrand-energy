@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from calendar import isleap, monthrange
+from dataclasses import replace
 from datetime import datetime
 
 from homeassistant.util import dt as dt_util
@@ -28,12 +29,17 @@ class MeasurementProcessor:
         *,
         points: list[EnergyPoint],
         tariff_engine: TariffEngine | None,
+        observed_change: datetime | None = None,
     ) -> None:
         """Assign HP or HC tariff to every measurement point."""
         if tariff_engine is None:
             return
 
         for point in points:
+            if observed_change is not None and point.timestamp <= observed_change:
+                point.tariff = None
+                point.zone_id = None
+                continue
             try:
                 state = tariff_engine.state_at(dt_util.as_local(point.timestamp))
             except ValueError:
@@ -41,6 +47,53 @@ class MeasurementProcessor:
 
             point.tariff = "HC" if state.is_off_peak else "HP"
             point.zone_id = state.zone_id
+
+    @staticmethod
+    def protect_contract_history(
+        value: LegrandMeasurements,
+        points: list[EnergyPoint],
+        boundary: datetime,
+        today_start: datetime,
+        week_start: datetime,
+        month_start: datetime,
+        year_start: datetime,
+    ) -> LegrandMeasurements:
+        """Do not reprice or reclassify periods spanning an unknown effective date."""
+        changes: dict[str, float | None] = {}
+        for name, start in (
+            ("today", today_start), ("week", week_start),
+            ("month", month_start), ("year", year_start),
+        ):
+            if start > boundary:
+                continue
+            selected = [point for point in points if point.timestamp >= start]
+            changes[f"cost_{name}"] = (
+                sum(point.price or 0.0 for point in selected)
+                if selected and all(point.price is not None for point in selected)
+                else None
+            )
+            if name == "today":
+                complete = bool(selected) and all(
+                    point.peak_energy is not None
+                    and point.off_peak_energy is not None
+                    and point.peak_energy >= 0
+                    and point.off_peak_energy >= 0
+                    and abs(point.peak_energy + point.off_peak_energy - point.energy) < 0.01
+                    for point in selected
+                )
+                changes.update(
+                    energy_peak_today=(
+                        sum(point.peak_energy or 0.0 for point in selected) / 1000
+                        if complete else None
+                    ),
+                    energy_off_peak_today=(
+                        sum(point.off_peak_energy or 0.0 for point in selected) / 1000
+                        if complete else None
+                    ),
+                    cost_peak_today=None,
+                    cost_off_peak_today=None,
+                )
+        return replace(value, **changes)
 
     @classmethod
     def build_measurements(

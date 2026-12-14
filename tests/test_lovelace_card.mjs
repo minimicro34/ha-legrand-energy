@@ -119,7 +119,7 @@ test("auto-discovers period and contract sensors for the selected EcoMeter", () 
   }};
   assert.equal(card._autoEntity(null, ["puissance_souscrite"]), prefix + "puissance_souscrite");
   assert.equal(card.children[0].children[0].children.at(-2).children[0].textContent, "Contrat et diagnostics");
-  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.11");
+  assert.equal(card.children[0].children[0].children.at(-1).textContent, "Version de la carte : 1.0.12");
   for (const [period, suffix] of [["week", "energie"], ["month", "energie_2"], ["year", "energie_3"]]) {
     card._period = period;
     assert.equal(card._periodEntity(), prefix + suffix);
@@ -1107,6 +1107,30 @@ test("TIC diagnostic renders theme-aware colors for every status", () => {
     assert.equal(tile.children[1].textContent, label);
     assert.equal(tile.children[1].style.cssText, "font-size:16px;color:" + color);
     assert.equal(card.children[0].children[0].children.at(-1).textContent,
-      "Version de la carte : 1.0.11");
+      "Version de la carte : 1.0.12");
   }
+});
+
+
+test("contract schedule follows the selected meter", () => {
+  const { card } = createCard();
+  card.setConfig({ entity: "sensor.a" });
+  card._registry = Object.fromEntries([
+    ["sensor.a", "a_energy_today", "entry"],
+    ["sensor.b", "b_energy_today", "entry"],
+    ["sensor.a_schedule", "a_off_peak_schedule", "entry"],
+    ["sensor.b_schedule", "b_off_peak_schedule", "entry"],
+  ].map(([entity_id, unique_id, config_entry_id]) => [entity_id, {
+    entity_id, unique_id, config_entry_id, platform: "legrand_energy",
+  }]));
+  card._hass = { states: {
+    "sensor.a": { state: "1" },
+    "sensor.b": { state: "2" },
+    "sensor.a_schedule": { state: "00:04–05:34" },
+    "sensor.b_schedule": { state: "22:00–06:00" },
+  }};
+  card._render();
+  assert.match(JSON.stringify(card.children), /00:04–05:34/);
+  card._selectMeter("sensor.b");
+  assert.match(JSON.stringify(card.children), /22:00–06:00/);
 });

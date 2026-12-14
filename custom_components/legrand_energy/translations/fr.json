@@ -34,6 +34,8 @@
       "cost_week": {"name": "Coût cette semaine"},
       "cost_month": {"name": "Coût ce mois"},
       "cost_year": {"name": "Coût cette année"},
+      "off_peak_schedule": {"name": "Plages heures creuses"},
+      "contract_revision": {"name": "Révision du contrat"},
       "contract_type": {"name": "Type de contrat"},
       "contract_tariff": {"name": "Tarif"},
       "contract_option": {"name": "Option tarifaire"},
