@@ -6,7 +6,7 @@ Le capteur Plages heures creuses représente les sept jours de la semaine (lundi
 
 ## Configurer les notifications (facultatif)
 
-1. Importez le [blueprint français](blueprints/contract_monitoring_fr.yaml) depuis Paramètres → Automatisations et scènes → Blueprints → Importer un blueprint. La [version anglaise](blueprints/contract_monitoring.yaml) est également disponible.
+1. Importez le [blueprint français](contract_monitoring_fr.yaml) depuis Paramètres → Automatisations et scènes → Blueprints → Importer un blueprint. La [version anglaise](contract_monitoring.yaml) est également disponible.
 2. Créez un assistant Texte dédié depuis Paramètres → Appareils et services → Entrées (Helpers). Longueur maximale : au moins 32 caractères. Ne configurez pas de valeur initiale, afin que HA restaure la dernière valeur. Si aucune valeur valide n'est disponible, affectez une seule fois `initial` via Outils de développement → Actions, avec `input_text.set_value`.
 3. Créez une automatisation depuis le blueprint et sélectionnez le capteur Révision du contrat de l'EcoMeter et l'assistant Texte dédié.
 4. Activez les notifications persistantes Home Assistant et/ou les notifications mobiles ou actions personnalisées.

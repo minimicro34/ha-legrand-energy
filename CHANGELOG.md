@@ -38,7 +38,7 @@ The format is based on Keep a Changelog.
 - The weekly timetable comes from Home + Control, not an independent Linky or supplier reading. Seasonal calendars, future effective dates and automatic updates to custom contracts are not established.
 - The observed change time is not a confirmed supplier effective date. Costs and tariff splits may be unavailable across a change when native data is incomplete.
 - Optional notifications may retry or duplicate mobile delivery if acknowledgment fails. Intermediate revisions may be missed while the automation is disabled.
-- A real supplier contract change and uninterrupted real tariff transition have not yet been independently verified on the maintainer's installation; the notification delivery test used simulated data and did not modify the real contract. See the [setup guide and FAQ](docs/contract-monitoring.md).
+- A real supplier contract change and uninterrupted real tariff transition have not yet been independently verified on the maintainer's installation; the notification delivery test used simulated data and did not modify the real contract. See the [setup guide and FAQ](docs/blueprints/contract-monitoring.md).
 
 ---
 
@@ -67,7 +67,7 @@ The format is based on Keep a Changelog.
 - Monitor changes to the electricity contract, including tariff option, subscribed power, prices and weekly timetable, using the existing hourly private Home + Control contract refresh.
 - Persist the last complete contract and its latest observed revision independently for each home and integration entry. Initialize the first valid observation silently and emit `legrand_energy_contract_changed` only when the canonical contract changes, not on normal HP/HC transitions or changes to zone identifiers and ordering.
 - Expose native Off-peak schedule and Contract revision diagnostic sensors, with Monday-to-Sunday local-time windows, previous and current contract snapshots, and refresh status.
-- Provide an optional [contract monitoring blueprint](docs/contract-monitoring.md) for Home Assistant persistent notifications and mobile or custom notification actions, independently selectable and combinable. Use a persistent helper to acknowledge the latest notified revision across restarts, without hardcoding notification services.
+- Provide an optional [contract monitoring blueprint](docs/blueprints/contract-monitoring.md) for Home Assistant persistent notifications and mobile or custom notification actions, independently selectable and combinable. Use a persistent helper to acknowledge the latest notified revision across restarts, without hardcoding notification services.
 - Document the configuration and add a blueprint import button to the README.
 
 ### Improved
