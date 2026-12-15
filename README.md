@@ -86,10 +86,10 @@ The bundled card v1.0.12 offers a meter selector when multiple EcoMeters are pre
 - 🟢 Peak / Off-peak tariff detection
 - 💲 Current electricity price
 - ⏰ Next tariff change
-- 📅 Weekly off-peak schedule and persistent contract change monitoring (1.4.0-beta1)
-- 🔔 Optional [contract monitoring blueprint](docs/contract-monitoring.md) for HA and mobile notifications
+- 📅 Weekly off-peak schedule and persistent contract change monitoring (1.4.0)
+- 🔔 Optional [contract monitoring blueprint](docs/blueprints/contract-monitoring.md) for HA and mobile notifications
 
-### Contract change notifications (1.4.0-beta1)
+### Contract change notifications (1.4.0)
 
 **English**
 
@@ -99,7 +99,14 @@ The bundled card v1.0.12 offers a meter selector when multiple EcoMeters are pre
 
 [![Importer le blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fminimicro34%2Fha-legrand-energy%2Fblob%2Fmain%2Fdocs%2Fblueprints%2Fcontract_monitoring_fr.yaml)
 
-Choose either language for the blueprint interface and notification messages (French available since 1.4.0-beta2). See the [setup guide](docs/contract-monitoring.md) for selecting an EcoMeter, configuring persistent and mobile notifications, switching language without losing the last acknowledged revision, and limitations. The blueprint is optional and does not add API calls. Existing card screenshots predate the new schedule tile.
+Choose either language for the blueprint interface and notification messages. See the [English setup guide and FAQ](docs/blueprints/contract-monitoring.md) or the [guide et FAQ en français](docs/blueprints/contract-monitoring-fr.md) for setup, language switching and troubleshooting. The blueprint is optional and does not add API calls. Normal peak/off-peak transitions do not trigger contract-change notifications. The timetable is supplied by Home + Control, not independently read from Linky. Existing card screenshots predate the new schedule tile.
+
+<p align="center">
+  <a href="docs/blueprints/contract-blueprint-en.png"><img src="docs/blueprints/contract-blueprint-en.png" alt="English contract monitoring blueprint editor" width="300"></a>
+  <a href="docs/blueprints/contract-blueprint-fr.png"><img src="docs/blueprints/contract-blueprint-fr.png" alt="Blueprint français de surveillance du contrat" width="300"></a>
+</p>
+
+*English and French blueprint previews, reconstructed from mobile editor captures. Click to enlarge. Home Assistant's surrounding interface is in French.*
 
 ### Home Assistant
 
