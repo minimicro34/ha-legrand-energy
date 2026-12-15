@@ -18,7 +18,7 @@ Le blueprint compare le dernier changement au helper au démarrage, à chaque ch
 
 <p align="center"><a href="contract-blueprint-fr.png"><img src="contract-blueprint-fr.png" alt="Champs de configuration du blueprint français" width="360"></a></p>
 
-*Aperçu reconstitué à partir de captures de l'éditeur mobile. Sélectionnez votre capteur et votre helper avant d'enregistrer.*
+*Blueprint français de surveillance du contrat. Sélectionnez votre capteur et votre helper avant d'enregistrer.*
 
 ## Questions fréquentes
 

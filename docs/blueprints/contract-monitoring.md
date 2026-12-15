@@ -18,7 +18,7 @@ The blueprint compares the persisted latest revision with the helper after state
 
 <p align="center"><a href="contract-blueprint-en.png"><img src="contract-blueprint-en.png" alt="English blueprint configuration fields" width="360"></a></p>
 
-*Composite preview reconstructed from mobile editor captures; Home Assistant's surrounding interface is in French. Select your own sensor and helper before saving.*
+*English contract monitoring blueprint. Select your own sensor and helper before saving.*
 
 ## FAQ and troubleshooting
 

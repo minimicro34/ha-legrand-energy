@@ -106,7 +106,7 @@ Choose either language for the blueprint interface and notification messages. Se
   <a href="docs/blueprints/contract-blueprint-fr.png"><img src="docs/blueprints/contract-blueprint-fr.png" alt="Blueprint français de surveillance du contrat" width="300"></a>
 </p>
 
-*English and French blueprint previews, reconstructed from mobile editor captures. Click to enlarge. Home Assistant's surrounding interface is in French.*
+*English and French contract monitoring blueprints. Click to enlarge.*
 
 ### Home Assistant
 
@@ -145,6 +145,11 @@ The maintainer validated both loss detection and automatic repair clearance on r
 - Fluid measurements may remain unavailable when no consumption history exists in Home + Control.
 - TIC status depends on undocumented private API fields and their freshness. A previously observed connection is required before raising a loss repair; after a restart without an existing repair, monitoring may need to observe a new connected state before detecting a loss.
 - Catch-up protection requires sufficient aligned circuit evidence and a known contract. It may not detect every abnormal interval, especially when preceding measurements are missing or a calendar day changes. It does not repair or redistribute historical energy.
+- Weekly off-peak schedules are supplied by Home + Control, not independently verified against Linky or the electricity supplier.
+- Seasonal tariff schedules and future contract effective dates have not yet been validated. Custom contracts may require manual updates in Home + Control.
+- Contract changes are detected during existing hourly refreshes and require a complete, changed contract response. Detection is not instantaneous, and cached information may remain visible if the response is incomplete or a refresh fails. A real supplier contract change and an uninterrupted tariff transition have not yet been independently verified on the maintainer's installation.
+- The observed contract change time is not the supplier's confirmed effective date. Costs and tariff breakdowns across a change may be unavailable when native data is incomplete; recorded energy history is preserved.
+- Contract change notifications require an optional blueprint. Mobile notifications may be retried or duplicated if acknowledgment fails, and intermediate changes may be missed while the automation is disabled. HACS updates do not automatically update imported blueprints; reimport them when their YAML changes.
 
 ---
 
