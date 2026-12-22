@@ -2,6 +2,19 @@
 
 Newest runs first. Skipped runs do not invalidate earlier results.
 
+## 2026-12-22T14:30:59+00:00 — [run 51082405123, attempt 1](https://github.com/minimicro34/ha-legrand-energy/actions/runs/51082405123/attempts/1)
+
+Tested commit: `fd236c271a2376737539f7501d6f11cd1c1a4865`
+
+| Channel | HA | pytest plugin | Status | Tests | Coverage |
+|---|---|---|---|---|---|
+| stable | 2026.12.3 | 2026.12.3 | PASSED | tests: 348, failures: 0, errors: 0, skipped: 0 | 94.11% |
+| previous | 2026.11.3 | 2026.11.3 | PASSED | tests: 348, failures: 0, errors: 0, skipped: 0 | 94.11% |
+| beta | unavailable | — | NOT TESTED | — | — |
+| minimum | 2026.11.0 | 2026.11.0 | PASSED | tests: 348, failures: 0, errors: 0, skipped: 0 | 94.11% |
+
+Python target: 3.14. Coverage: non-blocking Python line coverage of the integration. Compare only equivalent test suites on the same commit. Missing or unsuccessful measurements are shown as —. Normal CI coverage thresholds remain unchanged.
+
 ## 2026-12-21T15:56:44+00:00 — [run 50839731411, attempt 1](https://github.com/minimicro34/ha-legrand-energy/actions/runs/50839731411/attempts/1)
 
 Tested commit: `40c7e9d8f05da4348b264ad6abbe5fedc80f444b`
