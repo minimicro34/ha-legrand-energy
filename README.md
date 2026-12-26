@@ -99,14 +99,14 @@ The bundled card v1.0.12 offers a meter selector when multiple EcoMeters are pre
 
 [![Importer le blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fminimicro34%2Fha-legrand-energy%2Fblob%2Fmain%2Fdocs%2Fblueprints%2Fcontract_monitoring_fr.yaml)
 
-Choose either language for the blueprint interface and notification messages. See the [English setup guide and FAQ](docs/blueprints/contract-monitoring.md) or the [guide et FAQ en français](docs/blueprints/contract-monitoring-fr.md) for setup, language switching and troubleshooting. The blueprint is optional and does not add API calls. Normal peak/off-peak transitions do not trigger contract-change notifications. The timetable is supplied by Home + Control, not independently read from Linky. Existing card screenshots predate the new schedule tile.
+Choose either language for the blueprint interface and notification messages. See the [English setup guide and FAQ](docs/blueprints/contract-monitoring.md) or the [guide et FAQ en français](docs/blueprints/contract-monitoring-fr.md) for setup, language switching and troubleshooting. The blueprint is optional and does not add API calls. Normal peak/off-peak transitions do not trigger contract-change notifications. The timetable is supplied by Home + Control, not independently read from Linky. The updated Diagnostics screenshot below shows the contract schedule tile and TIC status; the other card screenshots predate these additions.
 
 <p align="center">
   <a href="docs/blueprints/contract-blueprint-en.png"><img src="docs/blueprints/contract-blueprint-en.png" alt="English contract monitoring blueprint editor" width="300"></a>
   <a href="docs/blueprints/contract-blueprint-fr.png"><img src="docs/blueprints/contract-blueprint-fr.png" alt="Blueprint français de surveillance du contrat" width="300"></a>
 </p>
 
-*English and French blueprint previews, reconstructed from mobile editor captures. Click to enlarge. Home Assistant's surrounding interface is in French.*
+*English and French contract monitoring blueprints. Click to enlarge.*
 
 ### Home Assistant
 
@@ -145,6 +145,11 @@ The maintainer validated both loss detection and automatic repair clearance on r
 - Fluid measurements may remain unavailable when no consumption history exists in Home + Control.
 - TIC status depends on undocumented private API fields and their freshness. A previously observed connection is required before raising a loss repair; after a restart without an existing repair, monitoring may need to observe a new connected state before detecting a loss.
 - Catch-up protection requires sufficient aligned circuit evidence and a known contract. It may not detect every abnormal interval, especially when preceding measurements are missing or a calendar day changes. It does not repair or redistribute historical energy.
+- Weekly off-peak schedules are supplied by Home + Control, not independently verified against Linky or the electricity supplier.
+- Seasonal tariff schedules and future contract effective dates have not yet been validated. Custom contracts may require manual updates in Home + Control.
+- Contract changes are detected during existing hourly refreshes and require a complete, changed contract response. Detection is not instantaneous, and cached information may remain visible if the response is incomplete or a refresh fails. A real supplier contract change and an uninterrupted tariff transition have not yet been independently verified on the maintainer's installation.
+- The observed contract change time is not the supplier's confirmed effective date. Costs and tariff breakdowns across a change may be unavailable when native data is incomplete; recorded energy history is preserved.
+- Contract change notifications require an optional blueprint. Mobile notifications may be retried or duplicated if acknowledgment fails, and intermediate changes may be missed while the automation is disabled. HACS updates do not automatically update imported blueprints; reimport them when their YAML changes.
 
 ---
 
@@ -463,7 +468,7 @@ The bundled **Legrand Energy Lovelace card (v1.0.12)** includes Day, Week, Month
 
 The charts prefer cached **Home + Control interval history**, including native HP/HC measurements. Home Assistant Recorder is used as a fallback when native history is temporarily unavailable. At midnight, the Day chart waits for the first new-day measurements rather than displaying yesterday's consumption.
 
-The six screenshots below illustrate the bundled Lovelace card with native Home + Control measurements. They are from an earlier card version; the current TIC diagnostic colors are described below.
+The six screenshots below illustrate the bundled Lovelace card with native Home + Control measurements. The Diagnostics screenshot uses card v1.0.12; the other five are from an earlier card version.
 
 ### Day
 
@@ -502,7 +507,7 @@ Card 1.0.12 displays the selected EcoMeter's cached TIC link status and last che
 
 ![Legrand Energy — Diagnostics panel](docs/card-diagnostics.png)
 
-*Expanded diagnostics and contract information (earlier card version, before the TIC status tile).*
+*Expanded diagnostics, contract monitoring and TIC status (card v1.0.12).*
 
 ---
 
